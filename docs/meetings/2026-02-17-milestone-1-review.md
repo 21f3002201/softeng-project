@@ -5,9 +5,11 @@
 **Meeting Type:** Milestone 1 Project Review  
 
 ## Attendees
-- Premdeep Maiti  
+- Premdeep Maiti
+- Abhishek Kumar
 - Deepanshu Kamboj  
-- M. Harsha Vardhan  
+- M. Harsha Vardhan
+- Saransh Saini
 
 ## Agenda
 - Review Milestone 1 deliverables
