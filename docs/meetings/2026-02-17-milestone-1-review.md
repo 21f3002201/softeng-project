@@ -24,7 +24,8 @@
 - Reflected on the use of AI tools (Claude) for structuring ideas and emphasized the need for human validation.
 
 ## Action Items
+- Submission of Problem Statement Document and Weekly Report to client.
 - Team to begin implementation planning for Order Management System.
 - Start designing real-time Inventory Management module.
 - Prepare staff scheduling and reservation system requirements.
-- Deadline for Milestone 2 planning: 22 Feb 2026
+- Deadline for Milestone 1: 22 Feb 2026
