@@ -1,65 +1,28 @@
-# Meeting Minutes: Milestone 1 Project Review
+# Meeting Minutes
 
-**Date:** February 17, 2026  
-**Project:** Restaurant Operations Platform  
-**Deadline:** February 22, 2026  
-**Status:** Completed Milestone 1  
+**Date:** 17 Feb 2026  
+**Time:** 8:30 PM  
+**Meeting Type:** Milestone 1 Project Review  
 
----
+## Attendees
+- Premdeep Maiti  
+- Deepanshu Kamboj  
+- M. Harsha Vardhan  
 
-## 1. Objectives & Problem Statement
-The team is developing a platform for mid-sized restaurants (10–50 employees) to replace fragmented systems like spreadsheets and paper processes.
+## Agenda
+- Review Milestone 1 deliverables
+- Discuss problem statement and user research
+- Validate user stories and project direction
 
-Key goals include:
-- Reducing food waste
-- Improving staff scheduling
-- Eliminating order communication breakdowns
+## Discussion Summary
+- Reviewed the problem statement focusing on challenges faced by mid-sized restaurants using fragmented systems.
+- Identified key user groups including managers, kitchen staff, wait staff, and owners.
+- Discussed major pain points such as food waste, order errors, manual financial reconciliation, and table management issues.
+- Reviewed and finalized SMART user stories for different stakeholders.
+- Reflected on the use of AI tools (Claude) for structuring ideas and emphasized the need for human validation.
 
----
-
-## 2. User Identification & Research
-
-**Primary Users:**
-- Restaurant Managers
-- Kitchen Staff
-- Wait Staff
-
-**Secondary/Tertiary Users:**
-- Owners
-- Cashiers
-- Suppliers
-- Customers
-
-**Pain Points Identified:**
-- 15–20% food waste due to lack of real-time inventory tracking
-- Order errors caused by verbal communication and lost paper notes
-- Financial reconciliation taking 3–4 days at month-end
-- Table management issues during peak hours
-
----
-
-## 3. Key User Stories (SMART Guidelines)
-
-- **Manager:** Weekly scheduling to reduce conflicts by 80% and real-time inventory to cut waste by 20%
-- **Kitchen Staff:** Digital order queue to reduce preparation errors by 90%
-- **Wait Staff:** Mobile order taking with transmission within 30 seconds
-- **Owner:** Financial dashboards and menu analytics to increase revenue by 15%
-
----
-
-## 4. AI Integration & Reflection
-Claude (Anthropic) was used to brainstorm pain points and structure user stories.
-
-**Learning:**  
-AI helps with structure but needs human validation to ensure real-world feasibility.
-
----
-
-## 5. Action Items & Next Steps (Milestone 2)
-
-Prioritized components:
-- Order Management System
-- Inventory Module
-- Staff Scheduling
-- Reservation System
-- Payment Processing
+## Action Items
+- Team to begin implementation planning for Order Management System.
+- Start designing real-time Inventory Management module.
+- Prepare staff scheduling and reservation system requirements.
+- Deadline for Milestone 2 planning: 22 Feb 2026
