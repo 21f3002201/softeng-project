@@ -5,6 +5,7 @@
 ## Frontend
 - VueJs 3
 - Deno Js Runtime
+- Tailwind CSS
 
 # Backend
 - 
