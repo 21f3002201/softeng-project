@@ -26,6 +26,7 @@
 - develop : Development
 
 `type/scope/short-description`
+
 Where:
 - type → feature, bugfix, refactor, etc.
 - scope → frontend or backend
