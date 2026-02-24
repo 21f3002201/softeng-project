@@ -14,6 +14,10 @@
 # Database
 - PostgreSQL
 
+# Runtime
+- Deno (for js)
+- uv (for python)
+
 # Formatters
 - Prettier
 - Ruff (for python)
