@@ -14,6 +14,10 @@
 # Database
 - PostgreSQL
 
+# Formatters
+- Prettier
+- Ruff (for python)
+  
 # Git Branch Rules
 - main : Production
 - develop : Development
