@@ -6,7 +6,6 @@
 - VueJs 3
 - Deno Js Runtime
 - Tailwind CSS
-- Prettier as formatter
 
 # Backend
 - 
