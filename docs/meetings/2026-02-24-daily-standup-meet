@@ -1,0 +1,3 @@
+Individual user accounts were successfully linked to the Supabase PostgreSQL database. The team discussed adopting a code formatter to improve readability and ease of review during development and testing. After evaluation, it was decided to use a Node.js–based framework for building the Vue frontend, as Deno is more suitable for fully integrated full-stack applications.
+
+The initial version of the application will be developed under the assumption that each restaurant operates with a single branch. The primary objective for the current week is to design and implement the Admin/Manager Dashboard. Objectives for the next stand-up meeting were also defined.
