@@ -24,5 +24,13 @@
 # Git Branch Rules
 - main : Production
 - develop : Development
-- bugfixes/bugfixes-name
-- features/feature-name
+
+`type/scope/short-description`
+Where:
+- type → feature, bugfix, refactor, etc.
+- scope → frontend or backend
+- description → what you’re doing
+
+Example:-
+- bugfix/fontend/bugfixes-name
+- feature/backend/feature-name
