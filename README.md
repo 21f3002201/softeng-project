@@ -32,5 +32,5 @@ Where:
 - description → what you’re doing
 
 Example:-
-- bugfix/fontend/bugfixes-name
+- bugfix/fontend/bugfix-name
 - feature/backend/feature-name
