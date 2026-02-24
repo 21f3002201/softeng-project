@@ -14,7 +14,7 @@
 - PostgreSQL
 
 # Runtime
-- Deno (for js)
+- nodejs (for js)
 - uv (for python)
 
 # Formatters
