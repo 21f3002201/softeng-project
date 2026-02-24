@@ -8,7 +8,7 @@
 - Tailwind CSS
 
 # Backend
-- 
+- FastApi
 
 # Database
 - PostgreSQL
