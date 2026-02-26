@@ -7,7 +7,6 @@
 
 ## Attendees
 - Premdeep Maiti  
-- Abhishek Kumar  
 - Deepanshu Kamboj  
 - M. Harsha Vardhan  
 
