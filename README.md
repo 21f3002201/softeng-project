@@ -1,5 +1,12 @@
 # softeng-project
 
+# How to run?
+## Backend
+- Go to `backend` directory
+- Run `uv run fastapi dev main.py`
+- Go to `http://127.0.0.1:8000/docs`
+- Test the API using Swagger UI (OpenAPI)
+
 # Tech Stack
 
 ## Frontend
