@@ -1,10 +1,3 @@
-"""
-Database Configuration Module
-==================================================
-This file
-
-"""
-
 from sqlmodel import Session, create_engine
 
 from config import config
