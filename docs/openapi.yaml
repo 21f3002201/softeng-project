@@ -1,783 +1,1213 @@
-openapi: 3.0.3
-info:
-  title: Restaurant Operations Platform API
-  version: 1.0.0
-  description: |
-    API contract for multi-restaurant SaaS platform.
-    Supports Owner, Manager and Waiter roles.
-
-servers:
-  # Added by API Auto Mocking Plugin
-  - description: SwaggerHub API Auto Mocking
-    url: https://virtserver.swaggerhub.com/iitm-543/RestaurantAPI/1.0.0
-  - url: http://localhost:8000/api/v1
-
-tags:
-  - name: Auth
-  - name: Restaurants
-  - name: Menu
-  - name: Bills
-  - name: OrderItems
-  - name: Reservations
-  - name: Inventory
-  - name: Staff
-  - name: Suppliers
-  - name: Users
-  - name: Tables
-
-components:
-
-  securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
-
-  schemas:
-
-    ErrorResponse:
-      type: object
-      properties:
-        detail:
-          type: string
-
-    Pagination:
-      type: object
-      properties:
-        total:
-          type: integer
-        page:
-          type: integer
-        size:
-          type: integer
-
-    ### AUTH
-    LoginRequest:
-      type: object
-      required: [email, password]
-      properties:
-        email:
-          type: string
-        password:
-          type: string
-
-    TokenResponse:
-      type: object
-      properties:
-        access_token:
-          type: string
-        token_type:
-          type: string
-
-    ### RESTAURANT
-    RestaurantCreate:
-      type: object
-      required: [name, address, city, state, pincode, email]
-      properties:
-        name:
-          type: string
-        address:
-          type: string
-        city:
-          type: string
-        state:
-          type: string
-        pincode:
-          type: integer
-        email:
-          type: string
-        opening_time:
-          type: string
-          format: time
-        closing_time:
-          type: string
-          format: time
-
-    RestaurantResponse:
-      allOf:
-        - $ref: '#/components/schemas/RestaurantCreate'
-        - type: object
-          properties:
-            id:
-              type: integer
-            created_at:
-              type: string
-              format: date-time
-
-    ### MENU
-    MenuCreate:
-      type: object
-      required: [restaurant_id, name, price]
-      properties:
-        restaurant_id:
-          type: integer
-        name:
-          type: string
-        description:
-          type: string
-        price:
-          type: number
-          format: float
-        is_available:
-          type: boolean
-
-    MenuResponse:
-      allOf:
-        - $ref: '#/components/schemas/MenuCreate'
-        - type: object
-          properties:
-            id:
-              type: integer
-            updated_at:
-              type: string
-              format: date-time
-
-    ### BILL
-    BillCreate:
-      type: object
-      required: [restaurant_id, staff_id, final_amount, payment_method]
-      properties:
-        restaurant_id:
-          type: integer
-        staff_id:
-          type: integer
-        user_id:
-          type: integer
-        total_amount:
-          type: number
-        tax_amount:
-          type: number
-        discount_amount:
-          type: number
-        final_amount:
-          type: number
-        payment_method:
-          type: string
-          enum: [CASH, CARD, UPI]
-
-    BillResponse:
-      allOf:
-        - $ref: '#/components/schemas/BillCreate'
-        - type: object
-          properties:
-            id:
-              type: integer
-            created_at:
-              type: string
-              format: date-time
-
-    ### ORDER ITEM
-    OrderItemCreate:
-      type: object
-      required: [bill_id, menu_id, quantity]
-      properties:
-        bill_id:
-          type: integer
-        menu_id:
-          type: integer
-        quantity:
-          type: integer
-
-    ### RESERVATION
-    ReservationCreate:
-      type: object
-      required: [restaurant_id, table_id, reservation_date, reservation_time]
-      properties:
-        restaurant_id:
-          type: integer
-        user_id:
-          type: integer
-        table_id:
-          type: integer
-        reservation_date:
-          type: string
-          format: date
-        reservation_time:
-          type: string
-          format: time
-        number_of_people:
-          type: integer
-        status:
-          type: string
-          enum: [PENDING, CONFIRMED, CANCELLED]
-      
-
-    ### INVENTORY
-    InventoryCreate:
-      type: object
-      required: [restaurant_id, item_name, quantity, unit]
-      properties:
-        restaurant_id:
-          type: integer
-        item_name:
-          type: string
-        quantity:
-          type: integer
-        unit:
-          type: string
-          enum: [KG, GRAM, LITRE, ML, PIECE]
-        reorder_level:
-          type: integer
-
-    InventoryResponse:
-      allOf:
-        - $ref: '#/components/schemas/InventoryCreate'
-        - type: object
-          properties:
-            id:
-              type: integer
-            last_updated:
-              type: string
-              format: date-time
-
-    ### STAFF
-    StaffCreate:
-      type: object
-      required: [name, role, salary, restaurant_id]
-      properties:
-        name:
-          type: string
-        role:
-          type: integer
-        email:
-          type: string
-        salary:
-          type: number
-        hire_date:
-          type: string
-          format: date
-        restaurant_id:
-          type: integer
-
-    StaffResponse:
-      allOf:
-        - $ref: '#/components/schemas/StaffCreate'
-        - type: object
-          properties:
-            id:
-              type: integer
-            status:
-              type: boolean
-
-    ### SUPPLIER
-    SupplierCreate:
-      type: object
-      required: [name, phone, email, address]
-      properties:
-        name:
-          type: string
-        phone:
-          type: string
-        email:
-          type: string
-        address:
-          type: string
-
-    SupplierResponse:
-      allOf:
-        - $ref: '#/components/schemas/SupplierCreate'
-        - type: object
-          properties:
-            id:
-              type: integer
-
-    ### PURCHASE
-    PurchaseCreate:
-      type: object
-      required: [supplier_id, restaurant_id, total_amount]
-      properties:
-        supplier_id:
-          type: integer
-        restaurant_id:
-          type: integer
-        total_amount:
-          type: number
-        purchase_date:
-          type: string
-          format: date
-
-    PurchaseResponse:
-      allOf:
-        - $ref: '#/components/schemas/PurchaseCreate'
-        - type: object
-          properties:
-            id:
-              type: integer
-            created_at:
-              type: string
-              format: date-time
-
-    ### TABLE
-    TableCreate:
-      type: object
-      required: [restaurant_id, table_no, capacity]
-      properties:
-        restaurant_id:
-          type: integer
-        table_no:
-          type: integer
-        capacity:
-          type: integer
-        status:
-          type: string
-          enum: [AVAILABLE, OCCUPIED, RESERVED]
-
-    TableResponse:
-      allOf:
-        - $ref: '#/components/schemas/TableCreate'
-        - type: object
-          properties:
-            id:
-              type: integer
-
-    ### USER
-    UserCreate:
-      type: object
-      required: [name, role_id, address, city, state, pincode]
-      properties:
-        name:
-          type: string
-        ph_no:
-          type: string
-        role_id:
-          type: integer
-        email:
-          type: string
-        address:
-          type: string
-        city:
-          type: string
-        state:
-          type: string
-        pincode:
-          type: integer
-
-    UserResponse:
-      allOf:
-        - $ref: '#/components/schemas/UserCreate'
-        - type: object
-          properties:
-            id:
-              type: integer
-            created_at:
-              type: string
-              format: date-time
-
-    ### CATEGORY
-    CategoryCreate:
-      type: object
-      required: [restaurant_id, name]
-      properties:
-        restaurant_id:
-          type: integer
-        name:
-          type: string
-        description:
-          type: string
-
-    CategoryResponse:
-      allOf:
-        - $ref: '#/components/schemas/CategoryCreate'
-        - type: object
-          properties:
-            id:
-              type: integer
-            created_at:
-              type: string
-              format: date-time
-
-security:
-  - bearerAuth: []
-
-paths:
-
-  ### AUTH
-  /auth/login:
-    post:
-      tags: [Auth]
-      summary: User login
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/LoginRequest'
-      responses:
-        200:
-          description: JWT token returned
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TokenResponse'
-
-  ### RESTAURANTS
-  /restaurants:
-    post:
-      tags: [Restaurants]
-      summary: Create restaurant (Owner)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RestaurantCreate'
-      responses:
-        201:
-          description: Restaurant created
-
-    get:
-      tags: [Restaurants]
-      summary: Get all restaurants
-      responses:
-        200:
-          description: List of restaurants
-
-  ### MENU
-  /menu:
-    get:
-      tags: [Menu]
-      summary: Get menu items (paginated)
-      parameters:
-        - name: restaurant_id
-          in: query
-          required: true
-          schema:
-            type: integer
-        - name: page
-          in: query
-          schema:
-            type: integer
-        - name: size
-          in: query
-          schema:
-            type: integer
-      responses:
-        200:
-          description: Menu list
-
-    post:
-      tags: [Menu]
-      summary: Create menu item (Manager)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/MenuCreate'
-      responses:
-        201:
-          description: Menu created
-
-  /menu/{id}:
-    put:
-      tags: [Menu]
-      summary: Update menu item
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        200:
-          description: Updated
-
-    delete:
-      tags: [Menu]
-      summary: Soft delete menu item
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        204:
-          description: Deleted
-
-  ### BILLS
-  /bills:
-    post:
-      tags: [Bills]
-      summary: Create bill (Waiter)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/BillCreate'
-      responses:
-        201:
-          description: Bill created
-
-    get:
-      tags: [Bills]
-      summary: Get bills (Owner/Manager)
-      parameters:
-        - name: restaurant_id
-          in: query
-          required: true
-          schema:
-            type: integer
-      responses:
-        200:
-          description: Bills list
-
-  ### ORDER ITEMS
-  /order-items:
-    post:
-      tags: [OrderItems]
-      summary: Add item to bill
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/OrderItemCreate'
-      responses:
-        201:
-          description: Order item added
-
-  ### RESERVATIONS
-  /reservations:
-    post:
-      tags: [Reservations]
-      summary: Create reservation
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ReservationCreate'
-      responses:
-        201:
-          description: Reservation created
-
-    get:
-      tags: [Reservations]
-      summary: Get reservations
-      responses:
-        200:
-          description: Reservation list
-
-
-  /inventory:
-    get:
-      tags: [Inventory]
-      summary: Get inventory items (paginated)
-      parameters:
-        - name: restaurant_id
-          in: query
-          required: true
-          schema:
-            type: integer
-      responses:
-        200:
-          description: Inventory list
-
-    post:
-      tags: [Inventory]
-      summary: Add inventory item (Manager)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/InventoryCreate'
-      responses:
-        201:
-          description: Inventory created
-
-  /inventory/{id}:
-    put:
-      tags: [Inventory]
-      summary: Update inventory item
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        200:
-          description: Updated
-
-    delete:
-      tags: [Inventory]
-      summary: Soft delete inventory item
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        204:
-          description: Deleted
-
-  /staff:
-    get:
-      tags: [Staff]
-      summary: Get staff list (Owner/Manager)
-      parameters:
-        - name: restaurant_id
-          in: query
-          required: true
-          schema:
-            type: integer
-      responses:
-        200:
-          description: Staff list
-
-    post:
-      tags: [Staff]
-      summary: Create staff (Owner)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/StaffCreate'
-      responses:
-        201:
-          description: Staff created
-
-  /staff/{id}:
-    put:
-      tags: [Staff]
-      summary: Update staff details
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        200:
-          description: Updated
-
-
-  /suppliers:
-    get:
-      tags: [Suppliers]
-      summary: Get suppliers
-      responses:
-        200:
-          description: Supplier list
-
-    post:
-      tags: [Suppliers]
-      summary: Add supplier
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SupplierCreate'
-      responses:
-        201:
-          description: Supplier created
-
-
-  /purchases:
-    get:
-      tags: [Purchases]
-      summary: Get purchase records
-      parameters:
-        - name: restaurant_id
-          in: query
-          required: true
-          schema:
-            type: integer
-      responses:
-        200:
-          description: Purchase list
-
-    post:
-      tags: [Purchases]
-      summary: Create purchase entry
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PurchaseCreate'
-      responses:
-        201:
-          description: Purchase created
-
-  /tables:
-    get:
-      tags: [Tables]
-      summary: Get tables by restaurant
-      parameters:
-        - name: restaurant_id
-          in: query
-          required: true
-          schema:
-            type: integer
-      responses:
-        200:
-          description: Table list
-
-    post:
-      tags: [Tables]
-      summary: Add table
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TableCreate'
-      responses:
-        201:
-          description: Table created
-
-
-  /users:
-    get:
-      tags: [Users]
-      summary: Get users (Admin)
-      responses:
-        200:
-          description: User list
-
-    post:
-      tags: [Users]
-      summary: Create user
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UserCreate'
-      responses:
-        201:
-          description: User created
-
-  /categories:
-    get:
-      tags: [Categories]
-      summary: Get categories by restaurant
-      parameters:
-        - name: restaurant_id
-          in: query
-          required: true
-          schema:
-            type: integer
-      responses:
-        200:
-          description: Category list
-
-    post:
-      tags: [Categories]
-      summary: Create category
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CategoryCreate'
-      responses:
-        201:
-          description: Category created
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "Restaurant Operations Platform API",
+    "description": "",
+    "version": "1.0.0"
+  },
+  "tags": [
+    {
+      "name": "Auth"
+    },
+    {
+      "name": "Restaurants"
+    },
+    {
+      "name": "Menu"
+    },
+    {
+      "name": "Bills"
+    },
+    {
+      "name": "OrderItems"
+    },
+    {
+      "name": "Reservations"
+    },
+    {
+      "name": "Inventory"
+    },
+    {
+      "name": "Staff"
+    },
+    {
+      "name": "Suppliers"
+    },
+    {
+      "name": "Purchases"
+    },
+    {
+      "name": "Tables"
+    },
+    {
+      "name": "Users"
+    },
+    {
+      "name": "Categories"
+    }
+  ],
+  "paths": {
+    "/auth/login": {
+      "post": {
+        "summary": "User login",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Auth"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "JWT token returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/restaurants": {
+      "post": {
+        "summary": "Create restaurant (Owner)",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Restaurants"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestaurantCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Restaurant created",
+            "headers": {}
+          }
+        },
+        "security": []
+      },
+      "get": {
+        "summary": "Get all restaurants",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Restaurants"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "List of restaurants",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/menu": {
+      "get": {
+        "summary": "Get menu items (paginated)",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Menu"
+        ],
+        "parameters": [
+          {
+            "name": "restaurant_id",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Menu list",
+            "headers": {}
+          }
+        },
+        "security": []
+      },
+      "post": {
+        "summary": "Create menu item (Manager)",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Menu"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MenuCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Menu created",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/menu/{id}": {
+      "put": {
+        "summary": "Update menu item",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Menu"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "example": 0,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "headers": {}
+          }
+        },
+        "security": []
+      },
+      "delete": {
+        "summary": "Soft delete menu item",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Menu"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "example": 0,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/bills": {
+      "post": {
+        "summary": "Create bill (Waiter)",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Bills"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Bill created",
+            "headers": {}
+          }
+        },
+        "security": []
+      },
+      "get": {
+        "summary": "Get bills (Owner/Manager)",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Bills"
+        ],
+        "parameters": [
+          {
+            "name": "restaurant_id",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bills list",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/order-items": {
+      "post": {
+        "summary": "Add item to bill",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "OrderItems"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderItemCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Order item added",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/reservations": {
+      "post": {
+        "summary": "Create reservation",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Reservations"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReservationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Reservation created",
+            "headers": {}
+          }
+        },
+        "security": []
+      },
+      "get": {
+        "summary": "Get reservations",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Reservations"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Reservation list",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/inventory": {
+      "get": {
+        "summary": "Get inventory items (paginated)",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Inventory"
+        ],
+        "parameters": [
+          {
+            "name": "restaurant_id",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Inventory list",
+            "headers": {}
+          }
+        },
+        "security": []
+      },
+      "post": {
+        "summary": "Add inventory item (Manager)",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Inventory"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InventoryCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Inventory created",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/inventory/{id}": {
+      "put": {
+        "summary": "Update inventory item",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Inventory"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "example": 0,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "headers": {}
+          }
+        },
+        "security": []
+      },
+      "delete": {
+        "summary": "Soft delete inventory item",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Inventory"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "example": 0,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/staff": {
+      "get": {
+        "summary": "Get staff list (Owner/Manager)",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Staff"
+        ],
+        "parameters": [
+          {
+            "name": "restaurant_id",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Staff list",
+            "headers": {}
+          }
+        },
+        "security": []
+      },
+      "post": {
+        "summary": "Create staff (Owner)",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Staff"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Staff created",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/staff/{id}": {
+      "put": {
+        "summary": "Update staff details",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Staff"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "example": 0,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/suppliers": {
+      "get": {
+        "summary": "Get suppliers",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Suppliers"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Supplier list",
+            "headers": {}
+          }
+        },
+        "security": []
+      },
+      "post": {
+        "summary": "Add supplier",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Suppliers"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Supplier created",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/purchases": {
+      "get": {
+        "summary": "Get purchase records",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Purchases"
+        ],
+        "parameters": [
+          {
+            "name": "restaurant_id",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Purchase list",
+            "headers": {}
+          }
+        },
+        "security": []
+      },
+      "post": {
+        "summary": "Create purchase entry",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Purchases"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Purchase created",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/tables": {
+      "get": {
+        "summary": "Get tables by restaurant",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Tables"
+        ],
+        "parameters": [
+          {
+            "name": "restaurant_id",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Table list",
+            "headers": {}
+          }
+        },
+        "security": []
+      },
+      "post": {
+        "summary": "Add table",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Tables"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TableCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Table created",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/users": {
+      "get": {
+        "summary": "Get users (Admin)",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "User list",
+            "headers": {}
+          }
+        },
+        "security": []
+      },
+      "post": {
+        "summary": "Create user",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "User created",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/categories": {
+      "get": {
+        "summary": "Get categories by restaurant",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Categories"
+        ],
+        "parameters": [
+          {
+            "name": "restaurant_id",
+            "in": "query",
+            "description": "",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Category list",
+            "headers": {}
+          }
+        },
+        "security": []
+      },
+      "post": {
+        "summary": "Create category",
+        "deprecated": false,
+        "description": "",
+        "tags": [
+          "Categories"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Category created",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "TokenResponse": {
+        "type": "object",
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "token_type": {
+            "type": "string"
+          }
+        }
+      },
+      "RestaurantCreate": {
+        "type": "object",
+        "required": [
+          "name",
+          "address",
+          "city",
+          "state",
+          "pincode",
+          "email"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "pincode": {
+            "type": "integer"
+          },
+          "email": {
+            "type": "string"
+          },
+          "opening_time": {
+            "type": "string",
+            "format": "time"
+          },
+          "closing_time": {
+            "type": "string",
+            "format": "time"
+          }
+        }
+      },
+      "MenuCreate": {
+        "type": "object",
+        "required": [
+          "restaurant_id",
+          "name",
+          "price"
+        ],
+        "properties": {
+          "restaurant_id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number",
+            "format": "float"
+          },
+          "is_available": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BillCreate": {
+        "type": "object",
+        "required": [
+          "restaurant_id",
+          "staff_id",
+          "final_amount",
+          "payment_method"
+        ],
+        "properties": {
+          "restaurant_id": {
+            "type": "integer"
+          },
+          "staff_id": {
+            "type": "integer"
+          },
+          "user_id": {
+            "type": "integer"
+          },
+          "total_amount": {
+            "type": "number"
+          },
+          "tax_amount": {
+            "type": "number"
+          },
+          "discount_amount": {
+            "type": "number"
+          },
+          "final_amount": {
+            "type": "number"
+          },
+          "payment_method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "CARD",
+              "UPI"
+            ]
+          }
+        }
+      },
+      "OrderItemCreate": {
+        "type": "object",
+        "required": [
+          "bill_id",
+          "menu_id",
+          "quantity"
+        ],
+        "properties": {
+          "bill_id": {
+            "type": "integer"
+          },
+          "menu_id": {
+            "type": "integer"
+          },
+          "quantity": {
+            "type": "integer"
+          }
+        }
+      },
+      "ReservationCreate": {
+        "type": "object",
+        "required": [
+          "restaurant_id",
+          "table_id",
+          "reservation_date",
+          "reservation_time"
+        ],
+        "properties": {
+          "restaurant_id": {
+            "type": "integer"
+          },
+          "user_id": {
+            "type": "integer"
+          },
+          "table_id": {
+            "type": "integer"
+          },
+          "reservation_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "reservation_time": {
+            "type": "string",
+            "format": "time"
+          },
+          "number_of_people": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "CONFIRMED",
+              "CANCELLED"
+            ]
+          }
+        }
+      },
+      "InventoryCreate": {
+        "type": "object",
+        "required": [
+          "restaurant_id",
+          "item_name",
+          "quantity",
+          "unit"
+        ],
+        "properties": {
+          "restaurant_id": {
+            "type": "integer"
+          },
+          "item_name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "KG",
+              "GRAM",
+              "LITRE",
+              "ML",
+              "PIECE"
+            ]
+          },
+          "reorder_level": {
+            "type": "integer"
+          }
+        }
+      },
+      "StaffCreate": {
+        "type": "object",
+        "required": [
+          "name",
+          "role",
+          "salary",
+          "restaurant_id"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "integer"
+          },
+          "email": {
+            "type": "string"
+          },
+          "salary": {
+            "type": "number"
+          },
+          "hire_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "restaurant_id": {
+            "type": "integer"
+          }
+        }
+      },
+      "SupplierCreate": {
+        "type": "object",
+        "required": [
+          "name",
+          "phone",
+          "email",
+          "address"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          }
+        }
+      },
+      "PurchaseCreate": {
+        "type": "object",
+        "required": [
+          "supplier_id",
+          "restaurant_id",
+          "total_amount"
+        ],
+        "properties": {
+          "supplier_id": {
+            "type": "integer"
+          },
+          "restaurant_id": {
+            "type": "integer"
+          },
+          "total_amount": {
+            "type": "number"
+          },
+          "purchase_date": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "TableCreate": {
+        "type": "object",
+        "required": [
+          "restaurant_id",
+          "table_no",
+          "capacity"
+        ],
+        "properties": {
+          "restaurant_id": {
+            "type": "integer"
+          },
+          "table_no": {
+            "type": "integer"
+          },
+          "capacity": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "OCCUPIED",
+              "RESERVED"
+            ]
+          }
+        }
+      },
+      "UserCreate": {
+        "type": "object",
+        "required": [
+          "name",
+          "role_id",
+          "address",
+          "city",
+          "state",
+          "pincode"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ph_no": {
+            "type": "string"
+          },
+          "role_id": {
+            "type": "integer"
+          },
+          "email": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "pincode": {
+            "type": "integer"
+          }
+        }
+      },
+      "CategoryCreate": {
+        "type": "object",
+        "required": [
+          "restaurant_id",
+          "name"
+        ],
+        "properties": {
+          "restaurant_id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "securitySchemes": {}
+  },
+  "servers": []
+}
