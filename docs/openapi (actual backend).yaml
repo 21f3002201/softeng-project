@@ -1,0 +1,377 @@
+---
+openapi: 3.1.0
+info:
+  title: FastAPI
+  version: 0.1.0
+paths:
+  "/users":
+    get:
+      summary: Get Users
+      operationId: get_users_users_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  "$ref": "#/components/schemas/Users"
+                type: array
+                title: Response Get Users Users Get
+    post:
+      summary: Create User
+      operationId: create_user_users_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/Users"
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Users"
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/users/{user_id}":
+    get:
+      summary: Get User
+      operationId: get_user_users__user_id__get
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: User Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Users"
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+    patch:
+      summary: Update User
+      operationId: update_user_users__user_id__patch
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: User Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/Users"
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Users"
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+    delete:
+      summary: Delete User
+      operationId: delete_user_users__user_id__delete
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: User Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/restaurants":
+    get:
+      summary: Get Restaurants
+      operationId: get_restaurants_restaurants_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  "$ref": "#/components/schemas/Restaurants"
+                type: array
+                title: Response Get Restaurants Restaurants Get
+    post:
+      summary: Create Restaurant
+      operationId: create_restaurant_restaurants_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/Restaurants"
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Restaurants"
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/restaurants/{restaurant_id}":
+    get:
+      summary: Get Restaurant
+      operationId: get_restaurant_restaurants__restaurant_id__get
+      parameters:
+      - name: restaurant_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Restaurant Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Restaurants"
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+    patch:
+      summary: Update Restaurant
+      operationId: update_restaurant_restaurants__restaurant_id__patch
+      parameters:
+      - name: restaurant_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Restaurant Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/Restaurants"
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Restaurants"
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+    delete:
+      summary: Delete Restaurant
+      operationId: delete_restaurant_restaurants__restaurant_id__delete
+      parameters:
+      - name: restaurant_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Restaurant Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+components:
+  schemas:
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            "$ref": "#/components/schemas/ValidationError"
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    Restaurants:
+      properties:
+        id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Id
+        name:
+          type: string
+          maxLength: 255
+          title: Name
+        address:
+          type: string
+          title: Address
+        ph_no:
+          type: string
+          title: Ph No
+        no_of_employees:
+          type: integer
+          title: No Of Employees
+        city:
+          type: string
+          title: City
+        state:
+          type: string
+          title: State
+        pincode:
+          type: integer
+          title: Pincode
+        email:
+          type: string
+          title: Email
+        blocked:
+          type: boolean
+          title: Blocked
+        opening_time:
+          type: string
+          format: time
+          title: Opening Time
+        closing_time:
+          type: string
+          format: time
+          title: Closing Time
+        manager_name:
+          type: string
+          title: Manager Name
+        manager_email:
+          type: string
+          title: Manager Email
+      type: object
+      required:
+      - name
+      - address
+      - ph_no
+      - no_of_employees
+      - city
+      - state
+      - pincode
+      - email
+      - blocked
+      - opening_time
+      - closing_time
+      - manager_name
+      - manager_email
+      title: Restaurants
+    Users:
+      properties:
+        id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Id
+        name:
+          type: string
+          maxLength: 255
+          title: Name
+        ph_no:
+          type: string
+          title: Ph No
+        email:
+          type: string
+          title: Email
+        blocked:
+          type: boolean
+          title: Blocked
+        role_id:
+          type: integer
+          title: Role Id
+        address:
+          type: string
+          title: Address
+        city:
+          type: string
+          title: City
+        state:
+          type: string
+          title: State
+        pincode:
+          type: integer
+          title: Pincode
+      type: object
+      required:
+      - name
+      - ph_no
+      - email
+      - blocked
+      - role_id
+      - address
+      - city
+      - state
+      - pincode
+      title: Users
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
