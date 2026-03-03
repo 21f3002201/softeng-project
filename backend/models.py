@@ -1,4 +1,4 @@
-from datetime import time
+from datetime import date, time
 from typing import Optional
 
 from sqlmodel import Field, SQLModel
@@ -10,7 +10,6 @@ class Roles(SQLModel, table=True):
 
 
 class Users(SQLModel, table=True):
-    # __tablename__ will be auto infered from the classname (lowercased)
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str = Field(max_length=255)
     ph_no: str
@@ -24,7 +23,6 @@ class Users(SQLModel, table=True):
 
 
 class Restaurants(SQLModel, table=True):
-    # __tablename__ will be auto infered from the classname (lowercased)
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str = Field(max_length=255)
     address: str
@@ -39,3 +37,24 @@ class Restaurants(SQLModel, table=True):
     closing_time: time
     manager_name: str
     manager_email: str
+
+
+class Staffs(SQLModel, table=True):
+    id: int = Field(foreign_key="users.id", primary_key=True)
+    name: str = Field(foreign_key="users.name")
+    email: str = Field(foreign_key="users.email")
+    salary: int
+    status: str
+    hire_date: date
+    role_id: int = Field(foreign_key="roles.id")
+    restaurant_id: int = Field(foreign_key="restaurants.id")
+
+
+class Menu(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str
+    description: str
+    price: int
+    is_available: bool
+    image_url: str
+    restaurant_id: int = Field(foreign_key="restaurants.id")
