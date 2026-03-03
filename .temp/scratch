@@ -1,0 +1,64 @@
+Initialized Fastapi backend, /users endpoint now active
+
+
+
+The /users endpoint responds all the users along with their data in json format.
+Also create prompts directory to store prompts
+Added intruction to run backend in README
+Check the .env file i shared privately
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+api routes
+/user => list  all the users
+/user?id => details of that user
+/user/create =>create new user
+postgresql://postgres:KxZfGR9sekXahj0z@db.ezqeadgxlscjrmjgxgii.supabase.co:5432/postgres
+
+postgresql://postgres.ezqeadgxlscjrmjgxgii:KxZfGR9sekXahj0z@aws-1-ap-northeast-1.pooler.supabase.com:5432/postgres
+
+
+-- WARNING: This schema is for context only and is not meant to be run.
+-- Table order and constraints may not be valid for execution.
+
+CREATE TABLE public.Restaurants (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL UNIQUE,
+  name character varying NOT NULL,
+  location character varying NOT NULL,
+  ph_no character varying NOT NULL,
+  no_of_employes bigint NOT NULL,
+  tables jsonb NOT NULL,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  blocked boolean NOT NULL,
+  CONSTRAINT Restaurants_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.Roles (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL UNIQUE,
+  name text NOT NULL UNIQUE,
+  created_at timestamp without time zone DEFAULT now(),
+  CONSTRAINT Roles_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.Users (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL UNIQUE,
+  name character varying NOT NULL,
+  ph_no text NOT NULL,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  blocked boolean NOT NULL,
+  role_id bigint NOT NULL,
+  CONSTRAINT Users_pkey PRIMARY KEY (id),
+  CONSTRAINT Users_role_id_fkey FOREIGN KEY (role_id) REFERENCES public.Roles(id)
+);
