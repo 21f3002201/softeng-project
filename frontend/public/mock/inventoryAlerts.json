@@ -1,0 +1,14 @@
+[
+  {
+    "id": "a-001",
+    "title": "Mozzarella Cheese is low",
+    "detail": "Current stock: 2.5 kg • Reorder level: 5 kg",
+    "level": "Low"
+  },
+  {
+    "id": "a-002",
+    "title": "Basil Leaves is critical",
+    "detail": "Current stock: 0.2 kg • Reorder level: 0.5 kg",
+    "level": "Critical"
+  }
+]

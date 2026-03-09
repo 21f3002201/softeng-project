@@ -1,0 +1,23 @@
+[
+  {
+    "id": "sh-001",
+    "date": "2026-03-09",
+    "time": "10:00 - 18:00",
+    "assigned": "Aditi Sharma",
+    "type": "Morning"
+  },
+  {
+    "id": "sh-002",
+    "date": "2026-03-09",
+    "time": "12:00 - 20:00",
+    "assigned": "Rahul Mehta",
+    "type": "Full Day"
+  },
+  {
+    "id": "sh-003",
+    "date": "2026-03-09",
+    "time": "16:00 - 23:00",
+    "assigned": "Sara Khan",
+    "type": "Evening"
+  }
+]

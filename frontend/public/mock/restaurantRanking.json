@@ -1,0 +1,30 @@
+[
+  {
+    "id": "rest-001",
+    "rank": 1,
+    "name": "RestroOps Downtown",
+    "revenue": "4,82,900",
+    "orders": 1204
+  },
+  {
+    "id": "rest-002",
+    "rank": 2,
+    "name": "RestroOps City Mall",
+    "revenue": "3,96,420",
+    "orders": 987
+  },
+  {
+    "id": "rest-003",
+    "rank": 3,
+    "name": "RestroOps Riverside",
+    "revenue": "3,21,880",
+    "orders": 812
+  },
+  {
+    "id": "rest-004",
+    "rank": 4,
+    "name": "RestroOps Airport",
+    "revenue": "2,78,540",
+    "orders": 699
+  }
+]

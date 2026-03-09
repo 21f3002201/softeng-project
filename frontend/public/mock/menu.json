@@ -1,0 +1,42 @@
+{
+  "categories": [
+    { "id": "starters", "name": "Starters" },
+    { "id": "main", "name": "Main Course" },
+    { "id": "tandoori", "name": "Tandoori" },
+    { "id": "bread", "name": "Bread/Roti" },
+    { "id": "mocktails", "name": "Mock tails" },
+    { "id": "desserts", "name": "Deserts" }
+  ],
+  "dishes": [
+    {
+      "id": "dish-001",
+      "name": "Paneer Tikka",
+      "categoryId": "starters",
+      "isVeg": true,
+      "cost": 140,
+      "price": 289,
+      "ingredients": [
+        { "name": "Paneer", "quantity": "200 g" },
+        { "name": "Spices", "quantity": "15 g" }
+      ]
+    },
+    {
+      "id": "dish-002",
+      "name": "Chicken Tandoori",
+      "categoryId": "tandoori",
+      "isVeg": false,
+      "cost": 220,
+      "price": 399,
+      "ingredients": [{ "name": "Chicken", "quantity": "250 g" }]
+    },
+    {
+      "id": "dish-003",
+      "name": "Veg Biryani",
+      "categoryId": "main",
+      "isVeg": true,
+      "cost": 180,
+      "price": 319,
+      "ingredients": [{ "name": "Rice", "quantity": "180 g" }]
+    }
+  ]
+}
