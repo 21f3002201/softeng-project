@@ -8,7 +8,7 @@
       </div>
       <div class="leading-tight">
         <div class="text-base font-semibold text-gray-900">RestroOps</div>
-        <div class="text-xs text-gray-500">Admin</div>
+        <div class="text-xs text-gray-500">{{ roleLabel }}</div>
       </div>
     </div>
 
@@ -39,10 +39,18 @@ type AdminSection = {
   label: string
 }
 
-defineProps<{
+const props = withDefaults(
+  defineProps<{
   sections: AdminSection[]
   activeSectionId: string
-}>()
+  roleLabel?: string
+}>(),
+  {
+    roleLabel: 'Admin'
+  }
+)
+
+const roleLabel = props.roleLabel
 
 defineEmits<{
   (e: 'select', sectionId: string): void

@@ -1,10 +1,15 @@
 <template>
   <div class="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 text-gray-800">
     <div class="flex flex-col md:flex-row">
-      <AdminSidebar :sections="sections" :active-section-id="activeSectionId" @select="setActiveSection" />
+      <AdminSidebar
+        :sections="sections"
+        :active-section-id="activeSectionId"
+        :role-label="sidebarRoleLabel"
+        @select="setActiveSection"
+      />
 
       <div class="flex-1 min-w-0">
-        <AdminTopbar :title="activeSectionLabel" subtitle="Owner + Admin + Manager (frontend-only)" />
+        <AdminTopbar :title="activeSectionLabel" :subtitle="topbarSubtitle" />
 
         <main class="px-6 py-6 max-w-7xl mx-auto">
           <!-- DASHBOARD -->
@@ -12,7 +17,7 @@
             <SummaryCards :cards="dashboardCards" />
 
             <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div class="bg-white rounded-2xl border border-gray-200">
+              <div v-if="isAdmin" class="bg-white rounded-2xl border border-gray-200">
                 <div class="flex items-center justify-between px-5 py-4 border-b border-gray-200">
                   <h2 class="text-base font-semibold text-gray-900">Restaurant Ranking</h2>
                   <div class="text-xs text-gray-500">Dummy data</div>
@@ -40,7 +45,7 @@
                 </div>
               </div>
 
-              <div class="bg-white rounded-2xl border border-gray-200">
+              <div class="bg-white rounded-2xl border border-gray-200" :class="!isAdmin ? 'lg:col-span-2' : ''">
                 <div class="flex items-center justify-between px-5 py-4 border-b border-gray-200">
                   <h2 class="text-base font-semibold text-gray-900">Graphs</h2>
                   <div class="text-xs text-gray-500">Placeholder</div>
@@ -425,8 +430,8 @@
 
           <!-- MENU MANAGEMENT (Manager) -->
           <section v-else-if="activeSectionId === 'menu'" class="space-y-6">
-            <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div class="bg-white rounded-2xl border border-gray-200">
+            <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div class="bg-white rounded-2xl border border-gray-200 lg:col-span-4 xl:col-span-3">
                 <div class="flex items-center justify-between px-5 py-4 border-b border-gray-200">
                   <h2 class="text-base font-semibold text-gray-900">Categories</h2>
                   <button
@@ -438,32 +443,41 @@
                   </button>
                 </div>
 
-                <div class="p-4 space-y-2">
+                <div class="p-4 space-y-3">
                   <div
                     v-for="cat in categories"
                     :key="cat.id"
-                    class="rounded-xl border border-gray-200 p-3"
+                    class="rounded-xl border p-3 transition"
+                    :class="
+                      cat.id === selectedCategoryId
+                        ? 'border-indigo-200 bg-indigo-50/40'
+                        : 'border-gray-200 hover:bg-gray-50'
+                    "
                   >
                     <button
                       type="button"
-                      class="w-full flex items-center justify-between"
+                      class="w-full flex items-center justify-between gap-3"
                       @click="selectedCategoryId = cat.id"
                     >
                       <span
-                        class="text-sm font-medium"
+                        class="text-sm font-semibold"
                         :class="cat.id === selectedCategoryId ? 'text-indigo-700' : 'text-gray-900'"
                       >
                         {{ cat.name }}
                       </span>
                       <span
-                        class="text-xs"
-                        :class="cat.id === selectedCategoryId ? 'text-indigo-700' : 'text-gray-500'"
+                        class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                        :class="
+                          cat.id === selectedCategoryId
+                            ? 'bg-indigo-100 text-indigo-700'
+                            : 'bg-gray-100 text-gray-700'
+                        "
                       >
                         {{ dishCount(cat.id) }}
                       </span>
                     </button>
 
-                    <div class="mt-3 flex items-center gap-2">
+                    <div class="mt-3 flex items-center justify-end gap-2">
                       <button
                         type="button"
                         class="px-2.5 py-1 rounded-lg border border-gray-300 text-xs text-gray-700 hover:bg-gray-50"
@@ -483,13 +497,16 @@
                 </div>
               </div>
 
-              <div class="lg:col-span-2 bg-white rounded-2xl border border-gray-200">
+              <div class="bg-white rounded-2xl border border-gray-200 lg:col-span-8 xl:col-span-9">
                 <div
                   class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-5 py-4 border-b border-gray-200"
                 >
                   <div>
                     <h2 class="text-base font-semibold text-gray-900">Menu</h2>
-                    <p class="text-sm text-gray-500">Menu listing + update (placeholder)</p>
+                    <p class="text-sm text-gray-500">
+                      Category: <span class="font-medium text-gray-700">{{ selectedCategoryName }}</span>
+                      • {{ filteredDishes.length }} item(s)
+                    </p>
                   </div>
 
                   <div class="flex flex-wrap items-center gap-2">
@@ -524,22 +541,22 @@
                       v-model="menuQuery"
                       type="search"
                       placeholder="Search dishes..."
-                      class="w-56 px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                      class="w-full sm:w-56 px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200"
                     />
                   </div>
                 </div>
 
                 <div class="p-5">
-                  <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
+                  <div class="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
                     <button
                       v-for="dish in filteredDishes"
                       :key="dish.id"
                       type="button"
-                      class="rounded-2xl border border-gray-200 p-4 text-left hover:bg-gray-50 transition"
+                      class="rounded-2xl border border-gray-200 bg-white p-4 text-left transition hover:bg-gray-50 hover:border-indigo-200"
                       @click="openEditDish(dish.id)"
                     >
                       <div class="text-sm font-semibold text-gray-900">{{ dish.name }}</div>
-                      <div class="mt-2 text-xs text-gray-500">₹{{ dish.price }}</div>
+                      <div class="mt-2 text-sm font-semibold text-gray-900">₹{{ dish.price }}</div>
                       <div class="mt-3">
                         <span
                           class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium"
@@ -552,11 +569,11 @@
 
                     <button
                       type="button"
-                      class="rounded-2xl border-2 border-dashed border-gray-300 p-4 flex flex-col items-center justify-center text-gray-600 hover:bg-gray-50 transition"
+                      class="rounded-2xl border-2 border-dashed border-gray-300 bg-white p-4 flex flex-col items-center justify-center text-gray-700 hover:bg-gray-50 hover:border-indigo-300 transition"
                       @click="openNewDish"
                     >
-                      <div class="text-3xl leading-none">+</div>
-                      <div class="mt-2 text-sm font-medium">Add Dish</div>
+                      <div class="text-3xl leading-none text-indigo-700">+</div>
+                      <div class="mt-2 text-sm font-semibold text-gray-900">Add Dish</div>
                     </button>
                   </div>
                 </div>
@@ -1192,6 +1209,26 @@ import SummaryCards from '../../components/admin/SummaryCards.vue'
 import RecentOrdersTable from '../../components/admin/RecentOrdersTable.vue'
 import AdminPlaceholderPanel from '../../components/admin/AdminPlaceholderPanel.vue'
 
+type DashboardRole = 'admin' | 'manager'
+
+const props = withDefaults(
+  defineProps<{
+    role?: DashboardRole
+  }>(),
+  {
+    role: 'admin'
+  }
+)
+
+const isAdmin = computed(() => props.role === 'admin')
+const isManager = computed(() => props.role === 'manager')
+
+const sidebarRoleLabel = computed(() => (isAdmin.value ? 'Admin' : 'Manager'))
+
+const topbarSubtitle = computed(() => {
+  return isManager.value ? 'Manager • Fixed restaurant (frontend-only)' : 'Admin • All restaurants (frontend-only)'
+})
+
 type AdminSectionId =
   | 'dashboard'
   | 'restaurants'
@@ -1209,27 +1246,34 @@ type AdminSection = {
   label: string
 }
 
-const sections: AdminSection[] = [
-  { id: 'dashboard', label: 'Dashboard' },
-  { id: 'restaurants', label: 'Restaurants' },
-  { id: 'revenue', label: 'Revenue/Report' },
-  { id: 'inventory', label: 'Inventory & Alerts' },
-  { id: 'menu', label: 'Menu Management' },
-  { id: 'staff', label: 'Staff & Shifts' },
-  { id: 'tables', label: 'Tables & Orders' },
-  { id: 'kitchen', label: 'Kitchen Display' },
-  { id: 'cashier', label: 'Cashier & Billing' },
-  { id: 'settings', label: 'Settings' }
-]
+const sections = computed<AdminSection[]>(() => {
+  if (isManager.value) {
+    return [
+      { id: 'dashboard', label: 'Dashboard' },
+      { id: 'revenue', label: 'Revenue' },
+      { id: 'inventory', label: 'Inventory' },
+      { id: 'menu', label: 'Menu' },
+      { id: 'staff', label: 'Staff & Shifts' },
+      { id: 'kitchen', label: 'Kitchen Display' },
+      { id: 'cashier', label: 'Billing' }
+    ]
+  }
+
+  return [
+    { id: 'dashboard', label: 'Dashboard' },
+    { id: 'restaurants', label: 'Restaurants' },
+    { id: 'revenue', label: 'Revenue' }
+  ]
+})
 
 const activeSectionId = ref<AdminSectionId>('dashboard')
 
 const activeSectionLabel = computed(() => {
-  return sections.find((s) => s.id === activeSectionId.value)?.label ?? 'Admin'
+  return sections.value.find((s) => s.id === activeSectionId.value)?.label ?? sidebarRoleLabel.value
 })
 
 function setActiveSection(sectionId: string) {
-  const allowed = sections.some((s) => s.id === sectionId)
+  const allowed = sections.value.some((s) => s.id === sectionId)
   if (!allowed) return
   activeSectionId.value = sectionId as AdminSectionId
 }
@@ -1252,12 +1296,27 @@ async function loadMockJson<T>(fileName: string): Promise<T | null> {
 }
 
 // Dashboard dummy data
-const dashboardCards = computed(() => [
-  { label: 'Total Restaurants', value: '12', helper: 'Active locations' },
-  { label: 'Total Revenue', value: '₹18,42,350', helper: 'Last 30 days' },
-  { label: 'Low Stock Alerts', value: '12', helper: 'Needs attention' },
-  { label: 'Open Orders', value: '9', helper: 'In progress' }
-])
+const dashboardCards = computed(() => {
+  if (isManager.value) {
+    return [
+      {
+        label: 'Restaurant',
+        value: selectedRestaurantName.value || 'Your Restaurant',
+        helper: 'Fixed location (placeholder)'
+      },
+      { label: 'Revenue', value: '₹1,28,400', helper: 'Today (placeholder)' },
+      { label: 'Low Stock Alerts', value: String(inventoryAlerts.value.length), helper: 'Needs attention' },
+      { label: 'Open Orders', value: String(kitchenOrders.value.length), helper: 'In progress' }
+    ]
+  }
+
+  return [
+    { label: 'Total Restaurants', value: String(restaurants.value.length), helper: 'Active locations' },
+    { label: 'Total Revenue', value: '₹18,42,350', helper: 'Last 30 days' },
+    { label: 'Low Stock Alerts', value: String(inventoryAlerts.value.length), helper: 'Needs attention' },
+    { label: 'Open Orders', value: String(kitchenOrders.value.length), helper: 'In progress' }
+  ]
+})
 
 type RankingRow = {
   id: string
@@ -1316,7 +1375,7 @@ type RestaurantRow = {
 }
 
 const restaurantQuery = ref('')
-const selectedRestaurantId = ref<string | null>(null)
+const selectedRestaurantId = ref<string | null>(props.role === 'manager' ? 'rest-001' : null)
 
 const restaurants = ref<RestaurantRow[]>([
   {
@@ -1412,8 +1471,13 @@ const revenuePeriod = ref<Period>('30d')
 
 const revenueSubtitle = computed(() => {
   void revenuePeriod.value
-  if (selectedRestaurantId.value) return `Showing report for ${selectedRestaurantId.value} (placeholder)`
-  return 'Showing report for all restaurants (placeholder)'
+  if (selectedRestaurantId.value) {
+    return `Showing report for ${selectedRestaurantName.value || selectedRestaurantId.value} (placeholder)`
+  }
+
+  return isManager.value
+    ? 'Showing report for your restaurant (placeholder)'
+    : 'Showing report for all restaurants (placeholder)'
 })
 
 const revenueReportRowsData = ref<ReportRow[] | null>(null)
@@ -1633,6 +1697,10 @@ const dishes = ref<Dish[]>([
 const selectedCategoryId = ref<string>(categories.value[0]?.id ?? 'starters')
 const vegFilter = ref<VegFilter>('all')
 const menuQuery = ref('')
+
+const selectedCategoryName = computed(() => {
+  return categories.value.find((c) => c.id === selectedCategoryId.value)?.name ?? 'Menu'
+})
 
 const filteredDishes = computed(() => {
   const q = menuQuery.value.trim().toLowerCase()
@@ -2129,6 +2197,12 @@ onMounted(async () => {
   ])
 
   if (restaurantsJson) restaurants.value = restaurantsJson
+
+  if (props.role === 'manager') {
+    const firstRestaurantId = restaurants.value[0]?.id
+    if (firstRestaurantId) selectedRestaurantId.value = firstRestaurantId
+  }
+
   if (rankingJson) restaurantRankingData.value = rankingJson
   if (recentOrdersJson) recentOrdersData.value = recentOrdersJson
   if (revenueReportJson) revenueReportRowsData.value = revenueReportJson
