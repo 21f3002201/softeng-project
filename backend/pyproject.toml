@@ -9,6 +9,7 @@ dependencies = [
     "icecream>=2.1.10",
     "passlib[bcrypt]>=1.7.4",
     "psycopg2-binary>=2.9.11",
+    "pwdlib[argon2]>=0.3.0",
     "pydantic-settings>=2.13.1",
     "pyjwt>=2.11.0",
     "python-dotenv>=1.2.1",

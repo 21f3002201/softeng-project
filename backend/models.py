@@ -14,6 +14,7 @@ class Users(SQLModel, table=True):
     name: str = Field(max_length=255)
     ph_no: str
     email: str
+    password: str
     blocked: bool
     role_id: int = Field(foreign_key="roles.id")
     address: str
