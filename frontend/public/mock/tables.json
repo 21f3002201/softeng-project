@@ -1,0 +1,14 @@
+[
+  { "id": "T1", "seats": 4, "status": "Empty", "guests": 0 },
+  { "id": "T2", "seats": 4, "status": "Empty", "guests": 0 },
+  { "id": "T3", "seats": 4, "status": "Occupied", "guests": 2 },
+  { "id": "T4", "seats": 2, "status": "Empty", "guests": 0 },
+  { "id": "T5", "seats": 6, "status": "Occupied", "guests": 4 },
+  { "id": "T6", "seats": 4, "status": "Reserved", "guests": 0 },
+  { "id": "T7", "seats": 2, "status": "Empty", "guests": 0 },
+  { "id": "T8", "seats": 4, "status": "Empty", "guests": 0 },
+  { "id": "T9", "seats": 6, "status": "Reserved", "guests": 0 },
+  { "id": "T10", "seats": 2, "status": "Empty", "guests": 0 },
+  { "id": "T11", "seats": 4, "status": "Empty", "guests": 0 },
+  { "id": "T12", "seats": 4, "status": "Empty", "guests": 0 }
+]

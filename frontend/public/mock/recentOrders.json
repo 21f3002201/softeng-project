@@ -1,0 +1,26 @@
+[
+  {
+    "id": "A1024",
+    "customerName": "Aditi Sharma",
+    "status": "Pending",
+    "amount": "780"
+  },
+  {
+    "id": "A1023",
+    "customerName": "Rahul Mehta",
+    "status": "Preparing",
+    "amount": "1,120"
+  },
+  {
+    "id": "A1022",
+    "customerName": "Sara Khan",
+    "status": "Ready",
+    "amount": "560"
+  },
+  {
+    "id": "A1021",
+    "customerName": "Vikram Singh",
+    "status": "Completed",
+    "amount": "2,040"
+  }
+]

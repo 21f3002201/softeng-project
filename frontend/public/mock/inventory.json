@@ -1,0 +1,42 @@
+[
+  {
+    "id": "inv-001",
+    "name": "Tomatoes (Roma)",
+    "stock": "12 kg",
+    "status": "In Stock",
+    "reorderLevel": "5 kg",
+    "supplier": "FreshFarms"
+  },
+  {
+    "id": "inv-002",
+    "name": "Mozzarella Cheese",
+    "stock": "2.5 kg",
+    "status": "Low Stock",
+    "reorderLevel": "5 kg",
+    "supplier": "DairyBest"
+  },
+  {
+    "id": "inv-003",
+    "name": "00 Flour",
+    "stock": "45 kg",
+    "status": "In Stock",
+    "reorderLevel": "20 kg",
+    "supplier": "GrainCo"
+  },
+  {
+    "id": "inv-004",
+    "name": "Basil Leaves",
+    "stock": "0.2 kg",
+    "status": "Critical",
+    "reorderLevel": "0.5 kg",
+    "supplier": "FreshFarms"
+  },
+  {
+    "id": "inv-005",
+    "name": "Olive Oil (EV)",
+    "stock": "8 L",
+    "status": "In Stock",
+    "reorderLevel": "5 L",
+    "supplier": "OilMasters"
+  }
+]

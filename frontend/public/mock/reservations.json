@@ -1,0 +1,18 @@
+[
+  {
+    "id": "res-001",
+    "time": "19:00",
+    "guest": "John Doe",
+    "phone": "555-0123",
+    "size": 4,
+    "status": "confirmed"
+  },
+  {
+    "id": "res-002",
+    "time": "20:30",
+    "guest": "Jane Smith",
+    "phone": "555-0188",
+    "size": 2,
+    "status": "pending"
+  }
+]
