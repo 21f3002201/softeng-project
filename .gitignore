@@ -2,3 +2,5 @@
 /.temp
 /docs/experiments
 backend/.env
+backend/.venv
+backend/__pycache__
