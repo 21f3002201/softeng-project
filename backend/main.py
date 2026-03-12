@@ -1,11 +1,11 @@
 from fastapi import FastAPI
 
+from routes.admin import router as routes_admin
 from routes.login import router as routes_login
-from routes.restaurant import router as routes_restaurant
-from routes.user import router as routes_user
+from routes.manager import router as routes_manager
 
 app = FastAPI()
 
 app.include_router(routes_login, tags=["Authentication"])
-app.include_router(routes_user, tags=["Users"])
-app.include_router(routes_restaurant, tags=["Restaurants"])
+app.include_router(routes_manager, tags=["Users"])
+app.include_router(routes_admin, tags=["Restaurants"])
