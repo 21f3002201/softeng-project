@@ -1,0 +1,4 @@
+*.pyc
+/.temp
+/docs/experiments
+backend/.env
