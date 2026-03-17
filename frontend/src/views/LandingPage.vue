@@ -16,7 +16,9 @@
         <a href="#" class="hover:text-indigo-600 transition">About</a>
       </div>
 
-      <button class="bg-indigo-600 text-white px-5 py-2 rounded-lg shadow-md hover:bg-indigo-700 transition">
+      <button class="bg-indigo-600 text-white px-5 py-2 rounded-lg shadow-md hover:bg-indigo-700 transition"
+        type="button"
+        @click="router.push('/login')">
         Login
       </button>
     </nav>
@@ -85,4 +87,7 @@
 </template>
 
 <script setup lang="ts">
+import { useRouter } from "vue-router"
+
+const router = useRouter()
 </script>
