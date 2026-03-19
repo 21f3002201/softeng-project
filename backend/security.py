@@ -58,7 +58,7 @@ def get_current_user(
             detail="Could not validate credentials",
         )
 
-    user = session.get(Users, int(user_id))
+    user = session.get(Users, str(user_id))
     if not user:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
