@@ -1,0 +1,22 @@
+info:
+  name: Admin|Get Access Token
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: http://localhost:8000/login
+  body:
+    type: json
+    data: |-
+      {
+        "email": "admin@gmail.com",
+        "password": "asdf"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
