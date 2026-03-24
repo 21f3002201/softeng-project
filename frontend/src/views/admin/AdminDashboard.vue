@@ -300,8 +300,8 @@
 
             <section class="bg-white rounded-2xl border border-gray-200">
               <div class="flex items-center justify-between px-5 py-4 border-b border-gray-200">
-                <h3 class="text-base font-semibold text-gray-900">Report Table</h3>
-                <div class="text-xs text-gray-500">Dummy data</div>
+                <h3 class="text-base font-semibold text-gray-900">Bills Table (Read-only)</h3>
+                <div class="text-xs text-gray-500">From bill records</div>
               </div>
 
               <div class="overflow-x-auto">
@@ -339,10 +339,17 @@
               >
                 <div>
                   <h2 class="text-base font-semibold text-gray-900">Inventory</h2>
-                  <p class="text-sm text-gray-500">Inventory management (placeholder)</p>
+                  <p class="text-sm text-gray-500">Inventory management • CRUD</p>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    class="px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition"
+                    @click="openNewInventoryItem"
+                  >
+                    + Add Item
+                  </button>
                   <input
                     v-model="inventoryQuery"
                     type="search"
@@ -385,9 +392,22 @@
                       <td class="px-5 py-3 text-gray-700">{{ item.reorderLevel }}</td>
                       <td class="px-5 py-3 text-gray-700">{{ item.supplier }}</td>
                       <td class="px-5 py-3 text-right">
-                        <button type="button" class="text-indigo-700 hover:text-indigo-800 font-medium">
-                          Reorder
-                        </button>
+                        <div class="inline-flex items-center gap-3">
+                          <button
+                            type="button"
+                            class="text-indigo-700 hover:text-indigo-800 font-medium"
+                            @click="openEditInventoryItem(item.id)"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            class="text-red-600 hover:text-red-700 font-medium"
+                            @click="deleteInventoryItem(item.id)"
+                          >
+                            Delete
+                          </button>
+                        </div>
                       </td>
                     </tr>
 
@@ -426,6 +446,97 @@
                 </ul>
               </div>
             </section>
+
+            <div v-if="isInventoryModalOpen" class="fixed inset-0 z-50">
+              <div class="absolute inset-0 bg-black/40" @click="closeInventoryModal" />
+              <div class="relative mx-auto mt-20 w-[92%] max-w-2xl">
+                <div class="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+                  <div class="flex items-center justify-between px-5 py-4 border-b border-gray-200">
+                    <h3 class="text-base font-semibold text-gray-900">
+                      {{ inventoryDraft.id ? 'Edit Inventory Item' : 'Add Inventory Item' }}
+                    </h3>
+                    <button
+                      type="button"
+                      class="px-3 py-2 rounded-lg border border-gray-300 text-sm text-gray-700 hover:bg-gray-50"
+                      @click="closeInventoryModal"
+                    >
+                      Close
+                    </button>
+                  </div>
+
+                  <div class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="sm:col-span-2">
+                      <label class="block text-xs font-medium text-gray-600">Item Name</label>
+                      <input
+                        v-model="inventoryDraft.name"
+                        type="text"
+                        class="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                        placeholder="Item name"
+                      />
+                    </div>
+
+                    <div>
+                      <label class="block text-xs font-medium text-gray-600">Current Stock</label>
+                      <input
+                        v-model="inventoryDraft.stock"
+                        type="text"
+                        class="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                        placeholder="e.g., 10 kg"
+                      />
+                    </div>
+
+                    <div>
+                      <label class="block text-xs font-medium text-gray-600">Reorder Level</label>
+                      <input
+                        v-model="inventoryDraft.reorderLevel"
+                        type="text"
+                        class="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                        placeholder="e.g., 5 kg"
+                      />
+                    </div>
+
+                    <div>
+                      <label class="block text-xs font-medium text-gray-600">Supplier</label>
+                      <input
+                        v-model="inventoryDraft.supplier"
+                        type="text"
+                        class="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                        placeholder="Supplier"
+                      />
+                    </div>
+
+                    <div>
+                      <label class="block text-xs font-medium text-gray-600">Status</label>
+                      <select
+                        v-model="inventoryDraft.status"
+                        class="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm"
+                      >
+                        <option value="In Stock">In Stock</option>
+                        <option value="Low Stock">Low Stock</option>
+                        <option value="Critical">Critical</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="px-5 py-4 border-t border-gray-200 flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      class="px-4 py-2 rounded-lg border border-gray-300 text-sm text-gray-700 hover:bg-gray-50"
+                      @click="closeInventoryModal"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition"
+                      @click="saveInventoryItem"
+                    >
+                      Save
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
           </section>
 
           <!-- MENU MANAGEMENT (Manager) -->
@@ -775,6 +886,7 @@
                   <button
                     type="button"
                     class="px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition"
+                    @click="openNewStaff"
                   >
                     + Add Staff
                   </button>
@@ -788,6 +900,7 @@
                         <th class="text-left font-medium px-5 py-3">Role</th>
                         <th class="text-left font-medium px-5 py-3">Status</th>
                         <th class="text-left font-medium px-5 py-3">Email</th>
+                        <th class="text-right font-medium px-5 py-3">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -803,6 +916,24 @@
                           </span>
                         </td>
                         <td class="px-5 py-3 text-gray-700">{{ s.email }}</td>
+                        <td class="px-5 py-3 text-right">
+                          <div class="inline-flex items-center gap-3">
+                            <button
+                              type="button"
+                              class="text-indigo-700 hover:text-indigo-800 font-medium"
+                              @click="openEditStaff(s.id)"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              class="text-red-600 hover:text-red-700 font-medium"
+                              @click="deleteStaff(s.id)"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </td>
                       </tr>
                     </tbody>
                   </table>
@@ -852,6 +983,90 @@
                 </div>
               </div>
             </section>
+
+            <div v-if="isStaffModalOpen" class="fixed inset-0 z-50">
+              <div class="absolute inset-0 bg-black/40" @click="closeStaffModal" />
+              <div class="relative mx-auto mt-20 w-[92%] max-w-2xl">
+                <div class="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+                  <div class="flex items-center justify-between px-5 py-4 border-b border-gray-200">
+                    <h3 class="text-base font-semibold text-gray-900">
+                      {{ staffDraft.id ? 'Edit Staff Member' : 'Add Staff Member' }}
+                    </h3>
+                    <button
+                      type="button"
+                      class="px-3 py-2 rounded-lg border border-gray-300 text-sm text-gray-700 hover:bg-gray-50"
+                      @click="closeStaffModal"
+                    >
+                      Close
+                    </button>
+                  </div>
+
+                  <div class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label class="block text-xs font-medium text-gray-600">Name</label>
+                      <input
+                        v-model="staffDraft.name"
+                        type="text"
+                        class="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                        placeholder="Full name"
+                      />
+                    </div>
+
+                    <div>
+                      <label class="block text-xs font-medium text-gray-600">Email</label>
+                      <input
+                        v-model="staffDraft.email"
+                        type="email"
+                        class="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                        placeholder="name@example.com"
+                      />
+                    </div>
+
+                    <div>
+                      <label class="block text-xs font-medium text-gray-600">Role</label>
+                      <select
+                        v-model="staffDraft.role"
+                        class="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm"
+                      >
+                        <option value="Manager">Manager</option>
+                        <option value="Waitstaff">Waitstaff</option>
+                        <option value="Kitchen">Kitchen</option>
+                        <option value="Cashier">Cashier</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label class="block text-xs font-medium text-gray-600">Status</label>
+                      <select
+                        v-model="staffDraft.status"
+                        class="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm"
+                      >
+                        <option value="Online">Online</option>
+                        <option value="Offline">Offline</option>
+                        <option value="On Leave">On Leave</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="px-5 py-4 border-t border-gray-200 flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      class="px-4 py-2 rounded-lg border border-gray-300 text-sm text-gray-700 hover:bg-gray-50"
+                      @click="closeStaffModal"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition"
+                      @click="saveStaff"
+                    >
+                      Save
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
           </section>
 
           <!-- TABLES & ORDERS (Manager) -->
@@ -971,7 +1186,7 @@
             <section class="bg-white rounded-2xl border border-gray-200">
               <div class="flex items-center justify-between px-5 py-4 border-b border-gray-200">
                 <h2 class="text-base font-semibold text-gray-900">Kitchen Display</h2>
-                <div class="text-xs text-gray-500">Live orders (placeholder)</div>
+                <div class="text-xs text-gray-500">Read-only from orders table</div>
               </div>
 
               <div class="p-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -1006,21 +1221,8 @@
                     </li>
                   </ul>
 
-                  <div class="mt-5 flex items-center justify-end gap-2">
-                    <button
-                      v-if="order.status === 'Cooking'"
-                      type="button"
-                      class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition"
-                    >
-                      Mark Ready
-                    </button>
-                    <button
-                      v-else
-                      type="button"
-                      class="px-4 py-2 rounded-lg bg-green-600 text-white text-sm font-medium hover:bg-green-700 transition"
-                    >
-                      Served
-                    </button>
+                  <div class="mt-5 text-right text-xs text-gray-500">
+                    Status updates are handled by kitchen workflow.
                   </div>
                 </div>
               </div>
@@ -1613,6 +1815,71 @@ const inventoryCards = computed(() => {
   ]
 })
 
+const isInventoryModalOpen = ref(false)
+
+const inventoryDraft = reactive<InventoryItem>(newInventoryDraft())
+
+function newInventoryDraft(): InventoryItem {
+  return {
+    id: '',
+    name: '',
+    stock: '',
+    status: 'In Stock',
+    reorderLevel: '',
+    supplier: ''
+  }
+}
+
+function ensureInventoryItems(): InventoryItem[] {
+  if (!inventoryItemsData.value) {
+    inventoryItemsData.value = inventoryItems.value.map((item) => ({ ...item }))
+  }
+  return inventoryItemsData.value
+}
+
+function openNewInventoryItem() {
+  Object.assign(inventoryDraft, newInventoryDraft())
+  isInventoryModalOpen.value = true
+}
+
+function openEditInventoryItem(id: string) {
+  const target = inventoryItems.value.find((item) => item.id === id)
+  if (!target) return
+
+  Object.assign(inventoryDraft, { ...target })
+  isInventoryModalOpen.value = true
+}
+
+function closeInventoryModal() {
+  isInventoryModalOpen.value = false
+}
+
+function saveInventoryItem() {
+  if (!inventoryDraft.name.trim()) return
+
+  const store = ensureInventoryItems()
+
+  const payload: InventoryItem = {
+    id: inventoryDraft.id || `inv-${Date.now()}`,
+    name: inventoryDraft.name.trim(),
+    stock: inventoryDraft.stock.trim(),
+    status: inventoryDraft.status,
+    reorderLevel: inventoryDraft.reorderLevel.trim(),
+    supplier: inventoryDraft.supplier.trim()
+  }
+
+  const idx = store.findIndex((item) => item.id === payload.id)
+  if (idx >= 0) store[idx] = payload
+  else store.unshift(payload)
+
+  isInventoryModalOpen.value = false
+}
+
+function deleteInventoryItem(id: string) {
+  const store = ensureInventoryItems()
+  inventoryItemsData.value = store.filter((item) => item.id !== id)
+}
+
 function stockStatusClass(status: InventoryStatus): string {
   switch (status) {
     case 'In Stock':
@@ -1942,6 +2209,69 @@ const staffCards = computed(() => {
     { label: 'Open Roles', value: '2', helper: 'Hiring pipeline' }
   ]
 })
+
+const isStaffModalOpen = ref(false)
+
+const staffDraft = reactive<StaffMember>(newStaffDraft())
+
+function newStaffDraft(): StaffMember {
+  return {
+    id: '',
+    name: '',
+    role: 'Waitstaff',
+    status: 'Offline',
+    email: ''
+  }
+}
+
+function ensureStaffData(): StaffMember[] {
+  if (!staffData.value) {
+    staffData.value = staff.value.map((member) => ({ ...member }))
+  }
+  return staffData.value
+}
+
+function openNewStaff() {
+  Object.assign(staffDraft, newStaffDraft())
+  isStaffModalOpen.value = true
+}
+
+function openEditStaff(id: string) {
+  const target = staff.value.find((member) => member.id === id)
+  if (!target) return
+
+  Object.assign(staffDraft, { ...target })
+  isStaffModalOpen.value = true
+}
+
+function closeStaffModal() {
+  isStaffModalOpen.value = false
+}
+
+function saveStaff() {
+  if (!staffDraft.name.trim() || !staffDraft.email.trim()) return
+
+  const store = ensureStaffData()
+
+  const payload: StaffMember = {
+    id: staffDraft.id || `s-${Date.now()}`,
+    name: staffDraft.name.trim(),
+    role: staffDraft.role,
+    status: staffDraft.status,
+    email: staffDraft.email.trim()
+  }
+
+  const idx = store.findIndex((member) => member.id === payload.id)
+  if (idx >= 0) store[idx] = payload
+  else store.unshift(payload)
+
+  isStaffModalOpen.value = false
+}
+
+function deleteStaff(id: string) {
+  const store = ensureStaffData()
+  staffData.value = store.filter((member) => member.id !== id)
+}
 
 function staffStatusClass(status: StaffStatus): string {
   switch (status) {
