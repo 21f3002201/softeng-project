@@ -1,33 +1,43 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordRequestForm
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from database import get_session
 from models import Roles, Users
-from security import generate_access_token, verify_password
+from security import ACCESS_TOKEN_EXPIRE_MINUTES, generate_access_token, verify_password
 
 router = APIRouter()
 
 
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
 @router.post("/login")
 def login(
-    form_data: OAuth2PasswordRequestForm = Depends(),
+    response: Response,
+    login_request: LoginRequest,
     session: Session = Depends(get_session),
 ):
-    # Find user by email (using username field from OAuth2 form)
-    statement = select(Users).where(Users.email == form_data.username)
-    user = session.exec(statement).first()
-
-    if not user or not verify_password(form_data.password, user.password):
+    user = session.exec(select(Users).where(Users.email == login_request.email)).first()
+    if not user or not verify_password(login_request.password, user.password):
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password",
-            headers={"WWW-Authenticate": "Bearer"},
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials"
         )
 
-    # Get role name for the token
-    role = session.get(Roles, user.role_id)
+    role = session.exec(select(Roles).where(Roles.id == user.role_id)).first()
     role_name = role.name if role else "user"
 
     access_token = generate_access_token(data={"sub": str(user.id), "role": role_name})
-    return {"access_token": access_token, "token_type": "bearer"}
+
+    response.set_cookie(
+        key="access_token",
+        value=access_token,
+        httponly=True,
+        max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        samesite="lax",
+        secure=False,  # Set to True in production (HTTPS)
+    )
+
+    return {"message": "Login successful"}

@@ -1,9 +1,10 @@
 from datetime import date, datetime, time
 from decimal import Decimal
-from typing import Optional
+from typing import Any, Dict, Optional
 from uuid import UUID, uuid4
 
-from sqlmodel import Field, SQLModel
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlmodel import Column, Field, SQLModel
 
 
 class Roles(SQLModel, table=True):
@@ -44,8 +45,8 @@ class Restaurants(SQLModel, table=True):
     blocked: bool
     opening_time: time
     closing_time: time
-    manager_name: str
-    manager_email: str
+    tables: Dict[str, Any] = Field(default={}, sa_column=Column(JSONB))
+    manager_id: Optional[str]
 
 
 class Staffs(SQLModel, table=True):
