@@ -946,6 +946,7 @@
                   <button
                     type="button"
                     class="px-3 py-2 rounded-lg border border-gray-300 text-sm text-gray-700 hover:bg-gray-50"
+                    @click="openNewShift"
                   >
                     + Create Shift
                   </button>
@@ -959,6 +960,7 @@
                         <th class="text-left font-medium px-5 py-3">Time</th>
                         <th class="text-left font-medium px-5 py-3">Assigned</th>
                         <th class="text-left font-medium px-5 py-3">Type</th>
+                        <th class="text-right font-medium px-5 py-3">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -973,10 +975,28 @@
                             {{ shift.type }}
                           </span>
                         </td>
+                        <td class="px-5 py-3 text-right">
+                          <div class="inline-flex items-center gap-3">
+                            <button
+                              type="button"
+                              class="text-indigo-700 hover:text-indigo-800 font-medium"
+                              @click="openEditShift(shift.id)"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              class="text-red-600 hover:text-red-700 font-medium"
+                              @click="deleteShift(shift.id)"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </td>
                       </tr>
 
                       <tr v-if="shifts.length === 0" class="border-t border-gray-100">
-                        <td colspan="4" class="px-5 py-6 text-center text-gray-500">No shifts</td>
+                        <td colspan="5" class="px-5 py-6 text-center text-gray-500">No shifts</td>
                       </tr>
                     </tbody>
                   </table>
@@ -1060,6 +1080,86 @@
                       type="button"
                       class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition"
                       @click="saveStaff"
+                    >
+                      Save
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div v-if="isShiftModalOpen" class="fixed inset-0 z-50">
+              <div class="absolute inset-0 bg-black/40" @click="closeShiftModal" />
+              <div class="relative mx-auto mt-20 w-[92%] max-w-2xl">
+                <div class="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+                  <div class="flex items-center justify-between px-5 py-4 border-b border-gray-200">
+                    <h3 class="text-base font-semibold text-gray-900">
+                      {{ shiftDraft.id ? 'Edit Shift' : 'Create Shift' }}
+                    </h3>
+                    <button
+                      type="button"
+                      class="px-3 py-2 rounded-lg border border-gray-300 text-sm text-gray-700 hover:bg-gray-50"
+                      @click="closeShiftModal"
+                    >
+                      Close
+                    </button>
+                  </div>
+
+                  <div class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label class="block text-xs font-medium text-gray-600">Date</label>
+                      <input
+                        v-model="shiftDraft.date"
+                        type="date"
+                        class="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                      />
+                    </div>
+
+                    <div>
+                      <label class="block text-xs font-medium text-gray-600">Time</label>
+                      <input
+                        v-model="shiftDraft.time"
+                        type="text"
+                        class="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                        placeholder="e.g., 10:00 - 18:00"
+                      />
+                    </div>
+
+                    <div>
+                      <label class="block text-xs font-medium text-gray-600">Assigned</label>
+                      <input
+                        v-model="shiftDraft.assigned"
+                        type="text"
+                        class="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                        placeholder="Staff name"
+                      />
+                    </div>
+
+                    <div>
+                      <label class="block text-xs font-medium text-gray-600">Type</label>
+                      <select
+                        v-model="shiftDraft.type"
+                        class="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm"
+                      >
+                        <option value="Morning">Morning</option>
+                        <option value="Evening">Evening</option>
+                        <option value="Full Day">Full Day</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="px-5 py-4 border-t border-gray-200 flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      class="px-4 py-2 rounded-lg border border-gray-300 text-sm text-gray-700 hover:bg-gray-50"
+                      @click="closeShiftModal"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition"
+                      @click="saveShift"
                     >
                       Save
                     </button>
@@ -2271,6 +2371,69 @@ function saveStaff() {
 function deleteStaff(id: string) {
   const store = ensureStaffData()
   staffData.value = store.filter((member) => member.id !== id)
+}
+
+const isShiftModalOpen = ref(false)
+
+const shiftDraft = reactive<Shift>(newShiftDraft())
+
+function newShiftDraft(): Shift {
+  return {
+    id: '',
+    date: '',
+    time: '',
+    assigned: '',
+    type: 'Morning'
+  }
+}
+
+function ensureShiftsData(): Shift[] {
+  if (!shiftsData.value) {
+    shiftsData.value = shifts.value.map((shift) => ({ ...shift }))
+  }
+  return shiftsData.value
+}
+
+function openNewShift() {
+  Object.assign(shiftDraft, newShiftDraft())
+  isShiftModalOpen.value = true
+}
+
+function openEditShift(id: string) {
+  const target = shifts.value.find((shift) => shift.id === id)
+  if (!target) return
+
+  Object.assign(shiftDraft, { ...target })
+  isShiftModalOpen.value = true
+}
+
+function closeShiftModal() {
+  isShiftModalOpen.value = false
+}
+
+function saveShift() {
+  if (!shiftDraft.date.trim() || !shiftDraft.time.trim() || !shiftDraft.assigned.trim()) return
+
+  const store = ensureShiftsData()
+
+  const payload: Shift = {
+    id: shiftDraft.id || `sh-${Date.now()}`,
+    date: shiftDraft.date.trim(),
+    time: shiftDraft.time.trim(),
+    assigned: shiftDraft.assigned.trim(),
+    type: shiftDraft.type
+  }
+
+  const idx = store.findIndex((shift) => shift.id === payload.id)
+  if (idx >= 0) store[idx] = payload
+  else store.unshift(payload)
+
+  isShiftModalOpen.value = false
+}
+
+function deleteShift(id: string) {
+  const store = ensureShiftsData()
+  shiftsData.value = store.filter((shift) => shift.id !== id)
 }
 
 function staffStatusClass(status: StaffStatus): string {
