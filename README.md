@@ -50,7 +50,6 @@ Frontend Dependencies:
 ## Frontend
 - VueJs 3
 - Tailwind CSS
-- Prettier as formatter
 
 # Backend
 - FastApi
@@ -67,5 +66,14 @@ Frontend Dependencies:
 # Git Branch Rules
 - main : Production
 - develop : Development
-- bugfixes/bugfixes-name
-- features/feature-name
+
+`type/scope/short-description`
+
+Where:
+- type → feature, bugfix, refactor, etc.
+- scope → frontend or backend
+- description → what you’re doing
+
+Example:-
+- bugfix/fontend/bugfix-name
+- feature/backend/feature-name
