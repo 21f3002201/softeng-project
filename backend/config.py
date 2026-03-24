@@ -1,6 +1,9 @@
+from pathlib import Path
+
 from dotenv import dotenv_values
 
-config = dotenv_values(".env")
+BASE_DIR = Path(__file__).resolve().parent
+config = dotenv_values(BASE_DIR / ".env")
 
 """
 Config is

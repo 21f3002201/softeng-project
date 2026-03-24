@@ -1,0 +1,103 @@
+{
+  "items": [
+    {
+      "id": "item-1",
+      "name": "Biryani",
+      "description": "Aromatic rice with meat",
+      "profitability": 85,
+      "inventory": 50
+    },
+    {
+      "id": "item-2",
+      "name": "Butter Chicken",
+      "description": "Creamy tomato-based curry",
+      "profitability": 72,
+      "inventory": 35
+    },
+    {
+      "id": "item-3",
+      "name": "Paneer Makhani",
+      "description": "Paneer in cream sauce",
+      "profitability": 68,
+      "inventory": 42
+    },
+    {
+      "id": "item-4",
+      "name": "Tandoori Chicken",
+      "description": "Grilled marinated chicken",
+      "profitability": 75,
+      "inventory": 45
+    },
+    {
+      "id": "item-5",
+      "name": "Samosas",
+      "description": "Crispy fried pastry",
+      "profitability": 80,
+      "inventory": 60
+    }
+  ],
+  "customerProfile": {
+    "customerId": "cust-1",
+    "pastOrders": ["item-1", "item-1", "item-3"],
+    "recentPreferences": ["item-1", "item-2"],
+    "orderFrequency": "weekly"
+  },
+  "restaurantScore": {
+    "item-1": 80,
+    "item-2": 75,
+    "item-3": 70,
+    "item-4": 78,
+    "item-5": 82
+  },
+  "customerScore": {
+    "item-1": 90,
+    "item-2": 60,
+    "item-3": 85,
+    "item-4": 65,
+    "item-5": 55
+  },
+  "finalRanking": [
+    {
+      "rank": 1,
+      "item_id": "item-1",
+      "final_score": 85,
+      "restaurant_score": 80,
+      "customer_score": 90
+    },
+    {
+      "rank": 2,
+      "item_id": "item-5",
+      "final_score": 76,
+      "restaurant_score": 82,
+      "customer_score": 65
+    },
+    {
+      "rank": 3,
+      "item_id": "item-3",
+      "final_score": 75,
+      "restaurant_score": 70,
+      "customer_score": 85
+    },
+    {
+      "rank": 4,
+      "item_id": "item-4",
+      "final_score": 73,
+      "restaurant_score": 78,
+      "customer_score": 65
+    },
+    {
+      "rank": 5,
+      "item_id": "item-2",
+      "final_score": 71,
+      "restaurant_score": 75,
+      "customer_score": 60
+    }
+  ],
+  "explanation": {
+    "formula": "Final Score = 0.6 × Restaurant Score + 0.4 × Customer Score",
+    "weight_breakdown": {
+      "restaurant_score_weight": 0.6,
+      "customer_score_weight": 0.4
+    }
+  }
+}

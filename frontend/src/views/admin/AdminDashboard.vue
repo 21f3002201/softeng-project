@@ -1188,6 +1188,11 @@
             </section>
           </section>
 
+          <!-- AI MENU RANKING (Manager) -->
+          <section v-else-if="activeSectionId === 'ai'" class="space-y-6">
+            <MenuRankingPanel />
+          </section>
+
           <!-- SETTINGS -->
           <section v-else class="space-y-6">
             <AdminPlaceholderPanel
@@ -1208,6 +1213,7 @@ import AdminTopbar from '../../components/admin/AdminTopbar.vue'
 import SummaryCards from '../../components/admin/SummaryCards.vue'
 import RecentOrdersTable from '../../components/admin/RecentOrdersTable.vue'
 import AdminPlaceholderPanel from '../../components/admin/AdminPlaceholderPanel.vue'
+import MenuRankingPanel from '../../components/ai/MenuRankingPanel.vue'
 
 type DashboardRole = 'admin' | 'manager'
 
@@ -1240,6 +1246,7 @@ type AdminSectionId =
   | 'kitchen'
   | 'cashier'
   | 'settings'
+  | 'ai'
 
 type AdminSection = {
   id: AdminSectionId
@@ -1255,7 +1262,8 @@ const sections = computed<AdminSection[]>(() => {
       { id: 'menu', label: 'Menu' },
       { id: 'staff', label: 'Staff & Shifts' },
       { id: 'kitchen', label: 'Kitchen Display' },
-      { id: 'cashier', label: 'Billing' }
+      { id: 'cashier', label: 'Billing' },
+      { id: 'ai', label: '✦ AI Menu Ranking' }
     ]
   }
 
