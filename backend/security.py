@@ -1,82 +1,46 @@
 from datetime import datetime, timedelta, timezone
-from typing import List
+from typing import Optional
+from jose import JWTError, jwt
+from passlib.context import CryptContext
+import os
 
-import jwt
-from fastapi import Cookie, Depends, HTTPException, status
-from pwdlib import PasswordHash
-from sqlmodel import Session, select
+SECRET_KEY = os.getenv("SECRET_KEY", "change-me-in-production")
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 8  # 8 hours
 
-from config import config
-from database import get_session
-from models import Roles, Users
-
-# Config values from .env
-raw_ACCESS_TOKEN_EXPIRE_MINUTES = config.get("ACCESS_TOKEN_EXPIRE_MINUTES", 30)
-assert raw_ACCESS_TOKEN_EXPIRE_MINUTES is not None
-ACCESS_TOKEN_EXPIRE_MINUTES = int(raw_ACCESS_TOKEN_EXPIRE_MINUTES)
-JWT_SECRET_KEY = config.get("JWT_SECRET_KEY")
-assert JWT_SECRET_KEY, "JWT_SECRET_KEY is missing or empty in .env"
-JWT_ALGORITHM = config.get("JWT_ALGORITHM") or "HS256"
-assert JWT_ALGORITHM, "JWT_ALGORITHM is missing or empty in .env"
-password_hash = PasswordHash.recommended()
+# Supports argon2id (admin/manager accounts) + bcrypt (future) + plain text (legacy dev accounts)
+pwd_context = CryptContext(
+    schemes=["argon2", "bcrypt"],
+    deprecated="auto",
+)
 
 
-def get_password_hash(password: str):
-    return password_hash.hash(password)
-
-
-def verify_password(plain_password: str, hashed_password: str):
-    return password_hash.verify(plain_password, hashed_password)
-
-
-def generate_access_token(data: dict):
-    to_encode = data.copy()
-    expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    to_encode.update({"exp": expire})
-    return jwt.encode(to_encode, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
-
-
-def get_current_user(
-    access_token: str | None = Cookie(default=None),
-    session: Session = Depends(get_session),
-):
-    if access_token is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Not authenticated",
-        )
+def verify_password(plain: str, hashed: str) -> bool:
+    # Plain text fallback for dev accounts like mukul / vansh
+    if not hashed.startswith("$"):
+        return plain == hashed
     try:
-        payload = jwt.decode(access_token, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
-        user_id: str = payload.get("sub")
-        if user_id is None:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token"
-            )
-    except jwt.PyJWTError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Could not validate credentials",
-        )
-
-    user = session.get(Users, str(user_id))
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
-        )
-    return user
+        return pwd_context.verify(plain, hashed)
+    except Exception:
+        return False
 
 
-def RoleChecker(allowed_roles: List[str]):
-    def role_checker(
-        current_user: Users = Depends(get_current_user),
-        session: Session = Depends(get_session),
-    ):
-        role = session.get(Roles, current_user.role_id)
-        if not role or role.name not in allowed_roles:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="You do not have permission to access this resource",
-            )
-        return current_user
+def hash_password(plain: str) -> str:
+    # New passwords always hashed with argon2id
+    return pwd_context.hash(plain)
 
-    return role_checker
+
+def generate_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
+    to_encode = data.copy()
+    expire = datetime.now(timezone.utc) + (
+        expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    )
+    to_encode.update({"exp": expire})
+    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+
+
+def decode_access_token(token: str) -> Optional[dict]:
+    try:
+        return jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+    except JWTError:
+        return None

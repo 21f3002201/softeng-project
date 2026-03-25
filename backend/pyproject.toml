@@ -5,6 +5,7 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "argon2-cffi>=25.1.0",
     "fastapi[standard]>=0.133.0",
     "icecream>=2.1.10",
     "passlib[bcrypt]>=1.7.4",
@@ -13,5 +14,6 @@ dependencies = [
     "pydantic-settings>=2.13.1",
     "pyjwt>=2.11.0",
     "python-dotenv>=1.2.1",
+    "python-jose[cryptography]>=3.5.0",
     "sqlmodel>=0.0.37",
 ]
