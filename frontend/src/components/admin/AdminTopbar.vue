@@ -5,8 +5,16 @@
         <h1 class="text-lg md:text-xl font-semibold text-gray-900">{{ title }}</h1>
         <p v-if="subtitle" class="text-sm text-gray-500">{{ subtitle }}</p>
       </div>
-      <div class="text-sm text-gray-600">
-        <span class="hidden sm:inline">{{ todayLabel }}</span>
+      <div class="flex items-center gap-4">
+        <div class="text-sm text-gray-600 hidden sm:block">
+          <span>{{ todayLabel }}</span>
+        </div>
+        <button
+          @click="handleLogout"
+          class="px-3 py-2 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition"
+        >
+          Logout
+        </button>
       </div>
     </div>
   </header>
@@ -14,6 +22,10 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+import { logout } from '../../services/auth'
+
+const router = useRouter()
 
 const props = defineProps<{
   title: string
@@ -29,4 +41,9 @@ const todayLabel = computed(() => {
   })
   return formatter.format(new Date())
 })
+
+const handleLogout = async () => {
+  await logout()
+  router.push('/login')
+}
 </script>

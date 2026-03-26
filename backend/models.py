@@ -2,9 +2,18 @@ from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Any, Dict, Optional
 from uuid import UUID, uuid4
+import os
 
+from sqlalchemy import JSON
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Column, Field, SQLModel
+
+# Use JSONB for PostgreSQL, JSON for SQLite
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./dev.db")
+if "postgresql" in DATABASE_URL:
+    JSON_TYPE = JSONB
+else:
+    JSON_TYPE = JSON
 
 
 class Roles(SQLModel, table=True):
@@ -45,7 +54,7 @@ class Restaurants(SQLModel, table=True):
     blocked: bool
     opening_time: time
     closing_time: time
-    tables: Dict[str, Any] = Field(default={}, sa_column=Column(JSONB))
+    tables: Dict[str, Any] = Field(default={}, sa_column=Column(JSON_TYPE))
     manager_id: Optional[str]
 
 

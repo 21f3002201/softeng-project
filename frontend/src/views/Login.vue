@@ -37,13 +37,14 @@
 
         <button
           type="submit"
-          class="w-full bg-indigo-600 text-white py-2 rounded-lg hover:bg-indigo-700"
+          :disabled="isLoading"
+          class="w-full bg-indigo-600 text-white py-2 rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          Login
+          {{ isLoading ? 'Logging in...' : 'Login' }}
         </button>
 
         <p v-if="error" class="text-red-500 text-sm text-center">
-          Invalid credentials
+          {{ error }}
         </p>
 
       </form>
@@ -74,27 +75,35 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref } from "vue"
 import { useRouter } from "vue-router"
+import { ApiError } from "../lib/http"
+import { login, routeForRole } from "../services/auth"
 
 const router = useRouter()
 
 const email = ref("")
 const password = ref("")
-const error = ref(false)
+const error = ref("")
+const isLoading = ref(false)
 
-const managerEmail = "manager@restroops.com"
-const managerPassword = "admin123"
+async function handleLogin() {
+  error.value = ""
+  isLoading.value = true
 
-function handleLogin() {
-
-  if (email.value === managerEmail && password.value === managerPassword) {
-    router.push("/manager")
-  } else {
-    error.value = true
+  try {
+    const data = await login(email.value, password.value)
+    router.push(routeForRole(data.user.role))
+  } catch (err) {
+    if (err instanceof ApiError) {
+      error.value = err.message || "Invalid email or password"
+    } else {
+      error.value = "Login failed. Please check your connection."
+    }
+  } finally {
+    isLoading.value = false
   }
-
 }
 
 function goToCustomerQR() {
