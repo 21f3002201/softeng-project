@@ -1,9 +1,12 @@
-from sqlmodel import Session, create_engine
+from sqlmodel import SQLModel, Session, create_engine
 
 from config import config
+from models import Orders, Restaurants  # noqa: F401
 
 DATABASE_URL = config.get("DATABASE_URL") or "sqlite:///./dev.db"
 engine = create_engine(DATABASE_URL)
+
+SQLModel.metadata.create_all(engine)
 
 
 def _apply_sqlite_compat_migrations() -> None:

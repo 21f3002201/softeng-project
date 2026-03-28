@@ -67,3 +67,15 @@ class Menu(SQLModel, table=True):
     is_available: bool
     image_url: str
     restaurant_id: UUID = Field(foreign_key="restaurants.id")
+
+
+class Orders(SQLModel, table=True):
+    id: Optional[UUID] = Field(default_factory=uuid4, primary_key=True)
+    restaurant_id: UUID = Field(foreign_key="restaurants.id")
+    table_no: int
+    status: str = Field(default="pending")
+    total_amount: Decimal = Field(default=Decimal("0.00"))
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    served_at: Optional[datetime] = None
+    payment_requested_at: Optional[datetime] = None
+    paid_at: Optional[datetime] = None
