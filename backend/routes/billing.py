@@ -1,7 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlmodel import Session, select
+from fastapi import APIRouter, Depends
 
-from database import get_session
 from models import Users
 from security import RoleChecker, get_current_user
 
@@ -12,7 +10,6 @@ biller_only = RoleChecker(["biller"])
 
 @router.get("/billing")
 def get_billing_display(
-    session: Session = Depends(get_session),
     current_user: Users = Depends(get_current_user),
     _: Users = Depends(biller_only),
 ):
@@ -27,8 +24,7 @@ def get_billing_display(
 
 @router.get("/billing/invoices")
 def get_invoices(
-    session: Session = Depends(get_session),
-    current_user: Users = Depends(get_current_user),
+    _current_user: Users = Depends(get_current_user),
     _: Users = Depends(biller_only),
 ):
     """Get all invoices for billing"""
@@ -42,8 +38,7 @@ def get_invoices(
 @router.post("/billing/invoices/{invoice_id}/process")
 def process_invoice(
     invoice_id: str,
-    session: Session = Depends(get_session),
-    current_user: Users = Depends(get_current_user),
+    _current_user: Users = Depends(get_current_user),
     _: Users = Depends(biller_only),
 ):
     """Process an invoice for payment"""
@@ -56,8 +51,7 @@ def process_invoice(
 
 @router.get("/billing/accountsreceivable")
 def get_accounts_receivable(
-    session: Session = Depends(get_session),
-    current_user: Users = Depends(get_current_user),
+    _current_user: Users = Depends(get_current_user),
     _: Users = Depends(biller_only),
 ):
     """Get accounts receivable summary"""

@@ -1,7 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlmodel import Session, select
+from fastapi import APIRouter, Depends
 
-from database import get_session
 from models import Users
 from security import RoleChecker, get_current_user
 
@@ -12,7 +10,6 @@ kitchen_only = RoleChecker(["kitchen_staff"])
 
 @router.get("/kitchen")
 def get_kitchen_display(
-    session: Session = Depends(get_session),
     current_user: Users = Depends(get_current_user),
     _: Users = Depends(kitchen_only),
 ):
@@ -27,8 +24,7 @@ def get_kitchen_display(
 
 @router.get("/kitchen/orders")
 def get_kitchen_orders(
-    session: Session = Depends(get_session),
-    current_user: Users = Depends(get_current_user),
+    _current_user: Users = Depends(get_current_user),
     _: Users = Depends(kitchen_only),
 ):
     """Get pending orders for kitchen"""
@@ -42,8 +38,7 @@ def get_kitchen_orders(
 @router.post("/kitchen/orders/{order_id}/complete")
 def complete_order(
     order_id: str,
-    session: Session = Depends(get_session),
-    current_user: Users = Depends(get_current_user),
+    _current_user: Users = Depends(get_current_user),
     _: Users = Depends(kitchen_only),
 ):
     """Mark an order as completed"""

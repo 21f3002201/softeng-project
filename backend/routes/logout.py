@@ -4,7 +4,8 @@ router = APIRouter()
 
 
 @router.post("/logout", status_code=status.HTTP_200_OK)
-def logout(response: Response):
+def logout(response: Response) -> dict:
+    """Clear auth cookie and end the current session."""
     response.delete_cookie(
         key="access_token",
         samesite="lax",

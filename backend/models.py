@@ -49,14 +49,14 @@ class Restaurants(SQLModel, table=True):
 
 
 class Staffs(SQLModel, table=True):
-    id: int = Field(foreign_key="users.id", primary_key=True)
-    name: str = Field(foreign_key="users.name")
-    email: str = Field(foreign_key="users.email")
+    id: UUID = Field(foreign_key="users.id", primary_key=True)
+    name: str
+    email: str
     salary: int
     status: str
     hire_date: date
-    role_id: int = Field(foreign_key="roles.id")
-    restaurant_id: int = Field(foreign_key="restaurants.id")
+    role_id: UUID = Field(foreign_key="roles.id")
+    restaurant_id: UUID = Field(foreign_key="restaurants.id")
 
 
 class Menu(SQLModel, table=True):
@@ -66,4 +66,4 @@ class Menu(SQLModel, table=True):
     price: int
     is_available: bool
     image_url: str
-    restaurant_id: int = Field(foreign_key="restaurants.id")
+    restaurant_id: UUID = Field(foreign_key="restaurants.id")
