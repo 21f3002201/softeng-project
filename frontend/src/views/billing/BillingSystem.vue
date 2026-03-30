@@ -25,21 +25,21 @@
     <main class="max-w-7xl mx-auto px-6 py-8">
       <!-- Stats -->
       <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
-        <div class="bg-white rounded-lg border border-gray-200 p-4 shadow-sm hover:shadow-md transition">
+        <div class="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
           <div class="text-sm text-gray-500 font-medium">Pending Invoices</div>
-          <div class="text-3xl font-bold text-green-600 mt-1">0</div>
+          <div class="text-3xl font-bold text-green-600 mt-1">{{ invoices.filter(i => i.status !== 'paid').length }}</div>
         </div>
-        <div class="bg-white rounded-lg border border-gray-200 p-4 shadow-sm hover:shadow-md transition">
-          <div class="text-sm text-gray-500 font-medium">Today's Revenue</div>
-          <div class="text-3xl font-bold text-blue-600 mt-1">₹0</div>
-        </div>
-        <div class="bg-white rounded-lg border border-gray-200 p-4 shadow-sm hover:shadow-md transition">
+        <div class="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
           <div class="text-sm text-gray-500 font-medium">Total Receivables</div>
-          <div class="text-3xl font-bold text-orange-600 mt-1">₹0</div>
+          <div class="text-3xl font-bold text-blue-600 mt-1">₹{{ receivables.total_receivable.toFixed(0) }}</div>
         </div>
-        <div class="bg-white rounded-lg border border-gray-200 p-4 shadow-sm hover:shadow-md transition">
-          <div class="text-sm text-gray-500 font-medium">Transactions</div>
-          <div class="text-3xl font-bold text-purple-600 mt-1">0</div>
+        <div class="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
+          <div class="text-sm text-gray-500 font-medium">Paid Today</div>
+          <div class="text-3xl font-bold text-orange-600 mt-1">{{ invoices.filter(i => i.status === 'paid').length }}</div>
+        </div>
+        <div class="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
+          <div class="text-sm text-gray-500 font-medium">Pending Payments</div>
+          <div class="text-3xl font-bold text-purple-600 mt-1">{{ receivables.pending_payments }}</div>
         </div>
       </div>
 
@@ -58,15 +58,63 @@
         >
           {{ tab.label }}
         </button>
+        <button @click="loadData" class="ml-auto px-4 py-2 rounded bg-gray-200 text-sm font-medium hover:bg-gray-300">
+          Refresh
+        </button>
       </div>
 
       <!-- Tab Content -->
       <div class="bg-white rounded-lg border border-gray-200 shadow-sm p-6">
         <!-- Invoices Tab -->
         <div v-if="activeTab === 'invoices'">
-          <h2 class="text-lg font-semibold text-gray-900 mb-4">Invoices</h2>
-          <div class="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center text-gray-500">
-            <p class="text-sm">No invoices to display</p>
+          <h2 class="text-lg font-semibold text-gray-900 mb-4">Pending Invoices</h2>
+          <div v-if="loading" class="text-center py-8 text-gray-500">Loading invoices...</div>
+          <div v-else-if="invoices.length === 0" class="text-center py-8 text-gray-500">
+            <p>No invoices to display</p>
+          </div>
+          <div v-else class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead class="bg-gray-50 border-b">
+                <tr>
+                  <th class="px-4 py-3 text-left font-semibold">Table</th>
+                  <th class="px-4 py-3 text-left font-semibold">Amount</th>
+                  <th class="px-4 py-3 text-left font-semibold">Status</th>
+                  <th class="px-4 py-3 text-left font-semibold">Requested At</th>
+                  <th class="px-4 py-3 text-left font-semibold">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="invoice in invoices" :key="invoice.invoice_id" class="border-b hover:bg-gray-50">
+                  <td class="px-4 py-3">{{ invoice.table_no }}</td>
+                  <td class="px-4 py-3 font-semibold">₹{{ invoice.amount.toFixed(2) }}</td>
+                  <td class="px-4 py-3">
+                    <span :class="[
+                      'px-2 py-1 rounded text-xs font-semibold',
+                      invoice.status === 'paid' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'
+                    ]">
+                      {{ invoice.status }}
+                    </span>
+                  </td>
+                  <td class="px-4 py-3 text-xs text-gray-600">{{ formatTime(invoice.payment_requested_at) }}</td>
+                  <td class="px-4 py-3">
+                    <button
+                      v-if="invoice.status !== 'paid'"
+                      @click="handleNotifyPayment(invoice.order_id)"
+                      class="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700"
+                    >
+                      Notify
+                    </button>
+                    <button
+                      v-if="invoice.status === 'ready_for_payment'"
+                      @click="handleCompletePayment(invoice.order_id)"
+                      class="px-2 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700"
+                    >
+                      Complete
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
 
@@ -74,49 +122,42 @@
         <div v-if="activeTab === 'receivables'">
           <h2 class="text-lg font-semibold text-gray-900 mb-4">Accounts Receivable</h2>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-            <div class="bg-green-50 border border-green-200 rounded-lg p-4">
-              <div class="text-sm text-green-700 font-medium">Paid Amount</div>
-              <div class="text-2xl font-bold text-green-600 mt-1">₹0</div>
-            </div>
             <div class="bg-red-50 border border-red-200 rounded-lg p-4">
               <div class="text-sm text-red-700 font-medium">Outstanding</div>
-              <div class="text-2xl font-bold text-red-600 mt-1">₹0</div>
+              <div class="text-2xl font-bold text-red-600 mt-1">₹{{ receivables.total_receivable.toFixed(2) }}</div>
+            </div>
+            <div class="bg-orange-50 border border-orange-200 rounded-lg p-4">
+              <div class="text-sm text-orange-700 font-medium">Pending Payments</div>
+              <div class="text-2xl font-bold text-orange-600 mt-1">{{ receivables.pending_payments }}</div>
             </div>
           </div>
-          <div class="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center text-gray-500">
-            <p class="text-sm">No receivables data available</p>
+          <div class="p-4 bg-blue-50 border border-blue-200 rounded text-sm text-blue-900">
+            <p>Total amount pending from orders that are ready for payment or already served.</p>
           </div>
         </div>
 
         <!-- Report Tab -->
         <div v-if="activeTab === 'report'">
-          <h2 class="text-lg font-semibold text-gray-900 mb-4">Daily Report</h2>
+          <h2 class="text-lg font-semibold text-gray-900 mb-4">Invoice Summary</h2>
           <div class="space-y-3">
             <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
-              <span class="text-gray-700">Cash Collected</span>
-              <span class="font-semibold text-gray-900">₹0</span>
+              <span class="text-gray-700 font-medium">Total Invoices</span>
+              <span class="font-semibold text-gray-900">{{ invoices.length }}</span>
             </div>
             <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
-              <span class="text-gray-700">Card Payments</span>
-              <span class="font-semibold text-gray-900">₹0</span>
+              <span class="text-gray-700 font-medium">Paid Invoices</span>
+              <span class="font-semibold text-green-600">{{ invoices.filter(i => i.status === 'paid').length }}</span>
             </div>
             <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
-              <span class="text-gray-700">Digital Payments</span>
-              <span class="font-semibold text-gray-900">₹0</span>
+              <span class="text-gray-700 font-medium">Pending Invoices</span>
+              <span class="font-semibold text-orange-600">{{ invoices.filter(i => i.status !== 'paid').length }}</span>
             </div>
             <div class="flex justify-between items-center p-3 border-t-2 border-gray-300 bg-blue-50 rounded-lg">
-              <span class="text-gray-900 font-bold">Total</span>
-              <span class="font-bold text-blue-600 text-lg">₹0</span>
+              <span class="text-gray-900 font-bold">Total Amount Receivable</span>
+              <span class="font-bold text-blue-600 text-lg">₹{{ receivables.total_receivable.toFixed(2) }}</span>
             </div>
           </div>
         </div>
-      </div>
-
-      <!-- Instructions -->
-      <div class="mt-8 bg-blue-50 border border-blue-200 rounded-lg p-4">
-        <p class="text-sm text-blue-900">
-          <strong>Billing System:</strong> This system is for processing payments and managing invoices. Invoice data will be displayed here as orders are completed.
-        </p>
       </div>
     </main>
   </div>
@@ -126,8 +167,19 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { logout } from '../../services/auth'
+import { 
+  fetchInvoices, 
+  fetchReceivables, 
+  notifyPayment, 
+  completePayment,
+  type Invoice,
+  type ReceivablesResponse
+} from '../../services/billing'
 
 const router = useRouter()
+const invoices = ref<Invoice[]>([])
+const receivables = ref<ReceivablesResponse>({ total_receivable: 0, pending_payments: 0 })
+const loading = ref(false)
 const currentTime = ref('')
 const activeTab = ref('invoices')
 
@@ -137,7 +189,56 @@ const tabs = [
   { id: 'report', label: 'Daily Report' }
 ]
 
+function formatTime(dateStr: string | null | undefined) {
+  if (!dateStr) return 'N/A'
+  try {
+    return new Date(dateStr).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+  } catch {
+    return 'N/A'
+  }
+}
+
+async function loadData() {
+  loading.value = true
+  try {
+    const [invoiceRes, receivablesRes] = await Promise.all([
+      fetchInvoices(),
+      fetchReceivables()
+    ])
+    invoices.value = invoiceRes.invoices
+    receivables.value = receivablesRes
+  } catch (err) {
+    console.error('Failed to load data:', err)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function handleNotifyPayment(orderId: string) {
+  try {
+    await notifyPayment(orderId)
+    await loadData()
+  } catch (err) {
+    console.error('Failed to notify payment:', err)
+  }
+}
+
+async function handleCompletePayment(orderId: string) {
+  try {
+    await completePayment(orderId)
+    await loadData()
+  } catch (err) {
+    console.error('Failed to complete payment:', err)
+  }
+}
+
+const handleLogout = async () => {
+  await logout()
+  router.push('/login')
+}
+
 onMounted(() => {
+  loadData()
   // Update current time
   const updateTime = () => {
     const now = new Date()
@@ -150,9 +251,4 @@ onMounted(() => {
   updateTime()
   setInterval(updateTime, 1000)
 })
-
-const handleLogout = async () => {
-  await logout()
-  router.push('/login')
-}
 </script>

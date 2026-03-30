@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlmodel import Session, select
 
 from database import get_session
-from models import Users
+from models import Roles, Users
 from security import RoleChecker, get_password_hash
 
 router = APIRouter()
@@ -51,6 +51,38 @@ class UserRead(BaseModel):
     role_id: UUID | None = None
 
 
+class UserUpdate(BaseModel):
+    ph_no: str | None = None
+    blocked: bool | None = None
+    address: str | None = None
+    city: str | None = None
+    state: str | None = None
+    pincode: int | None = None
+    salary: Decimal | None = None
+    hire_date: date | None = None
+    status: str | None = None
+    restaurant_id: UUID | None = None
+    role_id: UUID | None = None
+
+
+class RoleRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+
+
+def _ensure_existing_role(session: Session, role_id: UUID | None) -> None:
+    if role_id is None:
+        return
+    role = session.get(Roles, role_id)
+    if not role:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Role not found",
+        )
+
+
 @router.post(
     "/users/create",
     response_model=UserRead,
@@ -74,6 +106,8 @@ def create_user(
             detail="A user with this name already exists",
         )
 
+    _ensure_existing_role(session, payload.role_id)
+
     user = Users(
         name=payload.name,
         ph_no=payload.ph_no,
@@ -94,3 +128,98 @@ def create_user(
     session.commit()
     session.refresh(user)
     return user
+
+
+@router.get(
+    "/manager/roles",
+    response_model=list[RoleRead],
+    dependencies=[Depends(RoleChecker(["manager"]))],
+)
+def list_roles(session: Session = Depends(get_session)):
+    roles = session.exec(select(Roles)).all()
+    return roles
+
+
+@router.get(
+    "/manager/users",
+    response_model=list[UserRead],
+    dependencies=[Depends(RoleChecker(["manager"]))],
+)
+def list_users(
+    include_deleted: bool = False,
+    session: Session = Depends(get_session),
+):
+    statement = select(Users)
+    if not include_deleted:
+        statement = statement.where((Users.is_deleted == False) | (Users.is_deleted.is_(None)))
+    users = session.exec(statement).all()
+    return users
+
+
+@router.patch(
+    "/manager/users/{user_id}",
+    response_model=UserRead,
+    dependencies=[Depends(RoleChecker(["manager"]))],
+)
+def update_user(
+    user_id: UUID,
+    payload: UserUpdate,
+    session: Session = Depends(get_session),
+):
+    user = session.get(Users, user_id)
+    if not user or user.is_deleted:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    _ensure_existing_role(session, payload.role_id)
+
+    updates = payload.model_dump(exclude_unset=True)
+    for key, value in updates.items():
+        setattr(user, key, value)
+
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    return user
+
+
+@router.patch(
+    "/manager/users/{user_id}/block",
+    response_model=UserRead,
+    dependencies=[Depends(RoleChecker(["manager"]))],
+)
+def block_user(
+    user_id: UUID,
+    blocked: bool,
+    session: Session = Depends(get_session),
+):
+    user = session.get(Users, user_id)
+    if not user or user.is_deleted:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    user.blocked = blocked
+    user.status = "blocked" if blocked else (user.status or "active")
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    return user
+
+
+@router.delete(
+    "/manager/users/{user_id}",
+    response_model=dict,
+    dependencies=[Depends(RoleChecker(["manager"]))],
+)
+def soft_delete_user(
+    user_id: UUID,
+    session: Session = Depends(get_session),
+):
+    user = session.get(Users, user_id)
+    if not user or user.is_deleted:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    user.is_deleted = True
+    user.status = "deleted"
+    session.add(user)
+    session.commit()
+
+    return {"message": "User deleted", "user_id": str(user.id)}
