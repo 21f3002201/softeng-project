@@ -7,32 +7,18 @@
       <form @submit.prevent="handleLogin" class="space-y-4">
         <div>
           <label class="block text-sm text-gray-600 mb-1">Email</label>
-          <input
-            v-model="email"
-            type="email"
-            autocomplete="email"
-            class="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-          />
+          <input v-model="email" type="email" autocomplete="email"
+            class="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
         </div>
-
         <div>
           <label class="block text-sm text-gray-600 mb-1">Password</label>
-          <input
-            v-model="password"
-            type="password"
-            autocomplete="current-password"
-            class="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-          />
+          <input v-model="password" type="password" autocomplete="current-password"
+            class="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
         </div>
-
-        <button
-          type="submit"
-          :disabled="loading"
-          class="w-full bg-indigo-600 text-white py-2 rounded-lg hover:bg-indigo-700 disabled:opacity-60 transition"
-        >
+        <button type="submit" :disabled="loading"
+          class="w-full bg-indigo-600 text-white py-2 rounded-lg hover:bg-indigo-700 disabled:opacity-60 transition">
           {{ loading ? 'Logging in…' : 'Login' }}
         </button>
-
         <p v-if="error" class="text-red-500 text-sm text-center">{{ error }}</p>
       </form>
 
@@ -44,10 +30,8 @@
 
       <div class="text-center">
         <p class="text-sm text-gray-500 mb-2">Customer Ordering Demo</p>
-        <button
-          @click="router.push('/customer')"
-          class="text-indigo-600 hover:text-indigo-800 text-sm font-medium"
-        >
+        <button @click="router.push('/customer')"
+          class="text-indigo-600 hover:text-indigo-800 text-sm font-medium">
           Open QR Scan Page
         </button>
       </div>
@@ -62,42 +46,53 @@ import { useAuthStore } from '../stores/auth'
 import { api } from '../composables/useApi'
 
 const router = useRouter()
-const auth = useAuthStore()
+const auth   = useAuthStore()
 
-const email = ref('')
+const email    = ref('')
 const password = ref('')
-const error = ref('')
-const loading = ref(false)
+const error    = ref('')
+const loading  = ref(false)
+
+// Maps every role the backend can return → frontend route name
+const ROLE_ROUTES: Record<string, string> = {
+  'admin':      'admin',
+  'manager':    'manager',
+  'wait_staff': 'waiter',   // ← exact string the DB/backend returns
+}
 
 async function handleLogin() {
-  error.value = ''
+  error.value   = ''
   loading.value = true
 
   try {
-    // POST /login — backend sets httpOnly cookie AND returns role in body
     const { data } = await api.post('/login', {
-      email: email.value,
+      email:    email.value,
       password: password.value,
     })
 
-    // data = { message, role, user_id, restaurant_id }
-    const role = data.role as 'admin' | 'manager'
-    auth.setAuth(role, data.user_id)
+    // Log so you can see the exact role string in the browser console
+    console.log('[Login] response:', data)
 
-    // Store restaurant_id for manager dashboard scope
+    const role: string = data.role ?? ''
+    const route = ROLE_ROUTES[role]
+
+    if (!route) {
+      error.value = `Unknown role "${role}". Contact support.`
+      return
+    }
+
+    // Store auth state
+    auth.setAuth(role as 'admin' | 'manager' | 'wait_staff', data.user_id, data.name)
+
     if (data.restaurant_id) {
       localStorage.setItem('restaurant_id', data.restaurant_id)
     } else {
       localStorage.removeItem('restaurant_id')
     }
 
-    if (role === 'admin') {
-      router.push('/admin')
-    } else if (role === 'manager') {
-      router.push('/manager')
-    } else {
-      error.value = 'Unknown role. Contact support.'
-    }
+    // Navigate to the correct dashboard
+    await router.push({ name: route })
+
   } catch (err: unknown) {
     const e = err as { response?: { data?: { detail?: string } } }
     error.value = e?.response?.data?.detail ?? 'Invalid credentials'

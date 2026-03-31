@@ -3,17 +3,20 @@ import { ref, computed } from 'vue'
 import { api } from '../composables/useApi'
 import router from '../router'
 
-export type UserRole = 'admin' | 'manager' | null
+
+export type UserRole = 'admin' | 'manager' | 'wait_staff' | null
 
 export const useAuthStore = defineStore('auth', () => {
   const role    = ref<UserRole>((localStorage.getItem('role') as UserRole) ?? null)
   const userId  = ref<string | null>(localStorage.getItem('userId'))
+  const name    = ref<string | null>(localStorage.getItem('name'))
 
   const isAdmin   = computed(() => role.value === 'admin')
   const isManager = computed(() => role.value === 'manager')
+  const isWaiter  = computed(() => role.value === 'wait_staff')
   const isLoggedIn = computed(() => role.value !== null)
 
-  function setAuth(newRole: UserRole, newUserId?: string) {
+  function setAuth(newRole: UserRole, newUserId?: string, newName?: string) {
     role.value = newRole
     if (newRole) localStorage.setItem('role', newRole)
     else localStorage.removeItem('role')
@@ -22,26 +25,25 @@ export const useAuthStore = defineStore('auth', () => {
       userId.value = newUserId
       localStorage.setItem('userId', newUserId)
     }
+    if (newName) {
+      name.value = newName
+      localStorage.setItem('name', newName)
+    }
   }
 
   async function logout() {
     try {
-      // Tell backend to clear the httpOnly cookie
       await api.post('/logout')
     } catch {
-      // Even if the request fails, clear frontend state
+      // clear frontend regardless
     } finally {
-      // Clear all localStorage keys
       localStorage.clear()
-
-      // Reset store state
       role.value   = null
       userId.value = null
-
-      // Redirect to login
+      name.value   = null
       router.push('/login')
     }
   }
 
-  return { role, userId, isAdmin, isManager, isLoggedIn, setAuth, logout }
+  return { role, userId, name, isAdmin, isManager, isWaiter, isLoggedIn, setAuth, logout }
 })

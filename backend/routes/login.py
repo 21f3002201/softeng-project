@@ -8,7 +8,7 @@ from security import ACCESS_TOKEN_EXPIRE_MINUTES, generate_access_token, verify_
 
 router = APIRouter()
 
-ALLOWED_ROLES = {"admin", "manager"}
+ALLOWED_ROLES = {"admin", "manager", "wait_staff"}
 
 
 class LoginRequest(BaseModel):
@@ -32,11 +32,10 @@ def login(
     role = session.exec(select(Roles).where(Roles.id == user.role_id)).first()
     role_name = role.name if role else None
 
-    # Only admin and manager can access the dashboard
     if role_name not in ALLOWED_ROLES:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Access denied. Role '{role_name}' is not allowed to log in here.",
+            detail=f"Access denied. Role '{role_name}' cannot log in here.",
         )
 
     access_token = generate_access_token(
@@ -49,13 +48,13 @@ def login(
         httponly=True,
         max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         samesite="lax",
-        secure=False,  # Set True in production (HTTPS)
+        secure=False,
     )
 
     return {
         "message":       "Login successful",
         "role":          role_name,
         "user_id":       str(user.id),
-        # restaurant_id is None for admin, UUID string for manager
+        "name":          user.name,
         "restaurant_id": str(user.restaurant_id) if user.restaurant_id else None,
     }

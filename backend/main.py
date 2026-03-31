@@ -1,4 +1,3 @@
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -6,6 +5,7 @@ from routes.login import router as login_router
 from routes.logout import router as logout_router
 from routes.admin import router as admin_router
 from routes.manager import router as manager_router
+from routes.waiter import router as waiter_router
 
 app = FastAPI(title="RestroOps API")
 
@@ -21,6 +21,7 @@ app.include_router(login_router)
 app.include_router(logout_router)
 app.include_router(admin_router)
 app.include_router(manager_router)
+app.include_router(waiter_router)
 
 
 @app.get("/health")

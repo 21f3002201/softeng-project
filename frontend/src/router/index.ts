@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
@@ -27,36 +28,34 @@ const router = createRouter({
       meta: { requiresAuth: true, role: 'manager' },
     },
     {
-      path: '/customer',
-      name: 'customer',
-      component: () => import('../views/LandingPage.vue'),
+      path: '/waiter',
+      name: 'waiter',
+      component: () => import('../views/waiter/WaiterDashboard.vue'),
+      meta: { requiresAuth: true, role: 'wait_staff' },
     },
-    {
-      path: '/:pathMatch(.*)*',
-      redirect: '/login',
-    },
+    
   ],
 })
 
-// ✅ Importing useAuthStore at the top is fine in ESM —
-// it only imports the function definition, not the store instance.
-// The instance is created here inside the guard, which runs during
-// navigation — by then app.use(pinia) has already been called.
 router.beforeEach((to) => {
   const auth = useAuthStore()
 
   if (to.meta.requiresAuth) {
     if (!auth.isLoggedIn) return { name: 'login' }
 
-    // Role mismatch — redirect to the user's correct dashboard
+    // Role mismatch — send to correct dashboard
     if (to.meta.role && to.meta.role !== auth.role) {
-      return auth.isAdmin ? { name: 'admin' } : { name: 'manager' }
+      if (auth.isAdmin)   return { name: 'admin' }
+      if (auth.isManager) return { name: 'manager' }
+      if (auth.isWaiter)  return { name: 'waiter' }
     }
   }
 
-  // Already logged in — don't show login page again
+  // Already logged in — skip login page
   if (to.name === 'login' && auth.isLoggedIn) {
-    return auth.isAdmin ? { name: 'admin' } : { name: 'manager' }
+    if (auth.isAdmin)   return { name: 'admin' }
+    if (auth.isManager) return { name: 'manager' }
+    if (auth.isWaiter)  return { name: 'waiter' }
   }
 })
 
