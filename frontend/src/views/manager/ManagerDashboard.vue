@@ -423,6 +423,35 @@ function openNewItem() {
   isModalOpen.value = true
 }
 
+// raw_materials from DB can be:
+//   null
+//   [] (empty array)
+//   [{name, quantity}, ...]  (correct format)
+//   {"ingredients": ["flour", "butter"]}  (legacy dict format)
+//   {"ingredients": [{name, quantity}]}   (legacy dict with objects)
+function normaliseRawMaterials(raw: unknown): RawMaterial[] {
+  if (!raw) return []
+  // Already a proper array of objects
+  if (Array.isArray(raw)) {
+    return raw.map((r) => {
+      if (typeof r === 'string') return { name: r, quantity: '' }
+      return { name: String(r?.name ?? ''), quantity: String(r?.quantity ?? '') }
+    })
+  }
+  // Dict format: { ingredients: [...] }
+  if (typeof raw === 'object') {
+    const dict = raw as Record<string, unknown>
+    const list = dict.ingredients ?? dict.items ?? dict.raw_materials ?? Object.values(dict)[0]
+    if (Array.isArray(list)) {
+      return list.map((r) => {
+        if (typeof r === 'string') return { name: r, quantity: '' }
+        return { name: String((r as Record<string, unknown>)?.name ?? ''), quantity: String((r as Record<string, unknown>)?.quantity ?? '') }
+      })
+    }
+  }
+  return []
+}
+
 function openEditItem(item: MenuItem) {
   Object.assign(draft, {
     id: item.id,
@@ -431,7 +460,7 @@ function openEditItem(item: MenuItem) {
     price: item.price,
     is_available: item.is_available,
     image_base64: item.image_base64 ?? '',
-    raw_materials: (item.raw_materials ?? []).map((r) => ({ ...r })),
+    raw_materials: normaliseRawMaterials(item.raw_materials),
   })
   modalError.value = ''
   isModalOpen.value = true

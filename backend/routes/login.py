@@ -8,7 +8,7 @@ from security import ACCESS_TOKEN_EXPIRE_MINUTES, generate_access_token, verify_
 
 router = APIRouter()
 
-ALLOWED_ROLES = {"admin", "manager", "wait_staff"}
+ALLOWED_ROLES = {"admin", "manager", "wait_staff", "kitchen_staff", "cashier"}
 
 
 class LoginRequest(BaseModel):
