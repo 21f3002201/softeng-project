@@ -3,7 +3,7 @@
 # How to run?
 ## Backend
 - Go to `backend` directory
-- Create .env like this (do in `backend` directory)
+- Create `.env` like `backend/.env.example` (do in `backend` directory)
 ```
 DATABASE_HOST=
 DATABASE_PORT=
@@ -14,11 +14,19 @@ DATABASE_URL=postgresql://${DATABASE_USER}:${DATABASE_PASSWORD}@${DATABASE_HOST}
 ACCESS_TOKEN_EXPIRE_MINUTES=
 JWT_SECRET_KEY=
 JWT_ALGORITHM=
+OPENAI_API_KEY=
 ```
 - Run `uv sync` to install dependencies mentioned in `backend/pyproject.toml`
 - Run `uv run fastapi dev main.py`
 - Go to `http://127.0.0.1:8000/docs`
 - Test the API using Swagger UI (OpenAPI)
+
+### AI Semantic Search Setup
+- Check readiness: `GET http://127.0.0.1:8000/ai/health`
+- Optional deep OpenAI check: `GET http://127.0.0.1:8000/ai/health?deep_openai_check=true`
+- Reindex dish embeddings (PowerShell):
+	- `./scripts/reindex-menu-semantic.ps1`
+	- Or scoped by restaurant: `./scripts/reindex-menu-semantic.ps1 -RestaurantId <uuid>`
 
 ## Frontend
 ### Prerequisites
