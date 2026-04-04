@@ -334,10 +334,16 @@ function addToCart(item: MenuItem) {
   else cart.value.push({ ...item, quantity: 1 })
 }
 
-function increaseQty(idx: number) { cart.value[idx].quantity++ }
+function increaseQty(idx: number) {
+  const row = cart.value[idx]
+  if (!row) return
+  row.quantity++
+}
 function decreaseQty(idx: number) {
-  if (cart.value[idx].quantity <= 1) removeFromCart(idx)
-  else cart.value[idx].quantity--
+  const row = cart.value[idx]
+  if (!row) return
+  if (row.quantity <= 1) removeFromCart(idx)
+  else row.quantity--
 }
 function removeFromCart(idx: number) { cart.value.splice(idx, 1) }
 

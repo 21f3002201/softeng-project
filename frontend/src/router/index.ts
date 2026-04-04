@@ -33,6 +33,18 @@ const router = createRouter({
       component: () => import('../views/waiter/WaiterDashboard.vue'),
       meta: { requiresAuth: true, role: 'wait_staff' },
     },
+    {
+      path: '/kitchen',
+      name: 'kitchen',
+      component: () => import('../views/kitchen/KitchenDisplay.vue'),
+      meta: { requiresAuth: true, role: 'kitchen_staff' },
+    },
+    {
+      path: '/billing',
+      name: 'billing',
+      component: () => import('../views/billing/BillingSystem.vue'),
+      meta: { requiresAuth: true, role: 'biller' },
+    },
     
   ],
 })
@@ -48,6 +60,8 @@ router.beforeEach((to) => {
       if (auth.isAdmin)   return { name: 'admin' }
       if (auth.isManager) return { name: 'manager' }
       if (auth.isWaiter)  return { name: 'waiter' }
+      if (auth.isKitchen) return { name: 'kitchen' }
+      if (auth.isBiller)  return { name: 'billing' }
     }
   }
 
@@ -56,6 +70,8 @@ router.beforeEach((to) => {
     if (auth.isAdmin)   return { name: 'admin' }
     if (auth.isManager) return { name: 'manager' }
     if (auth.isWaiter)  return { name: 'waiter' }
+    if (auth.isKitchen) return { name: 'kitchen' }
+    if (auth.isBiller)  return { name: 'billing' }
   }
 })
 

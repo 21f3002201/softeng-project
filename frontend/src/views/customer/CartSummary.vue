@@ -12,12 +12,12 @@
         </button>
       </div>
 
-      <div v-if="cart.items.length === 0" class="mt-6 text-sm text-gray-500 text-center py-10">
+      <div v-if="items.length === 0" class="mt-6 text-sm text-gray-500 text-center py-10">
         Your cart is empty.
       </div>
 
       <div v-else class="mt-6 space-y-4">
-        <div v-for="item in cart.items" :key="item.id" class="flex items-center justify-between gap-4">
+        <div v-for="item in items" :key="item.id" class="flex items-center justify-between gap-4">
           <div class="min-w-0">
             <div class="font-medium text-gray-900 truncate">{{ item.name }}</div>
             <div class="text-sm text-gray-600">₹{{ item.price }} each</div>
@@ -27,7 +27,7 @@
             <button
               type="button"
               class="w-8 h-8 rounded-lg border border-gray-300 hover:bg-gray-50"
-              @click="cart.setQty(item.id, item.qty - 1)"
+              @click="setQty(item.id, item.qty - 1)"
             >
               -
             </button>
@@ -35,7 +35,7 @@
             <button
               type="button"
               class="w-8 h-8 rounded-lg border border-gray-300 hover:bg-gray-50"
-              @click="cart.setQty(item.id, item.qty + 1)"
+              @click="setQty(item.id, item.qty + 1)"
             >
               +
             </button>
@@ -46,7 +46,7 @@
 
         <div class="border-t mt-6 pt-4 flex justify-between font-semibold">
           <span>Total</span>
-          <span>₹{{ cart.total }}</span>
+          <span>₹{{ total }}</span>
         </div>
 
         <button
@@ -65,10 +65,10 @@ import { useRouter } from "vue-router"
 import { useCart } from "../../stores/cart"
 
 const router = useRouter()
-const cart = useCart()
+const { items, total, setQty, clear } = useCart()
 
 function placeOrder() {
-  cart.clear()
+  clear()
   router.push("/customer/order-success")
 }
 </script>

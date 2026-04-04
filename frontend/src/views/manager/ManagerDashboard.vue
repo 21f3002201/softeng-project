@@ -341,7 +341,7 @@ const showUnavailable = ref(true)
 
 type VegFilterVal = 'all' | 'veg' | 'nonveg'
 const vegFilter = ref<VegFilterVal>('all')
-const vegFilters = [
+const vegFilters: Array<{ value: VegFilterVal; label: string }> = [
   { value: 'all',    label: 'All'     },
   { value: 'veg',    label: 'Veg'     },
   { value: 'nonveg', label: 'Non-Veg' },

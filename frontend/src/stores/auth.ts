@@ -4,7 +4,7 @@ import { api } from '../composables/useApi'
 import router from '../router'
 
 
-export type UserRole = 'admin' | 'manager' | 'wait_staff' | null
+export type UserRole = 'admin' | 'manager' | 'wait_staff' | 'kitchen_staff' | 'biller' | null
 
 export const useAuthStore = defineStore('auth', () => {
   const role    = ref<UserRole>((localStorage.getItem('role') as UserRole) ?? null)
@@ -14,6 +14,8 @@ export const useAuthStore = defineStore('auth', () => {
   const isAdmin   = computed(() => role.value === 'admin')
   const isManager = computed(() => role.value === 'manager')
   const isWaiter  = computed(() => role.value === 'wait_staff')
+  const isKitchen = computed(() => role.value === 'kitchen_staff')
+  const isBiller  = computed(() => role.value === 'biller')
   const isLoggedIn = computed(() => role.value !== null)
 
   function setAuth(newRole: UserRole, newUserId?: string, newName?: string) {
@@ -45,5 +47,5 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  return { role, userId, name, isAdmin, isManager, isWaiter, isLoggedIn, setAuth, logout }
+  return { role, userId, name, isAdmin, isManager, isWaiter, isKitchen, isBiller, isLoggedIn, setAuth, logout }
 })

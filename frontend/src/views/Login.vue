@@ -30,7 +30,7 @@
 
       <div class="text-center">
         <p class="text-sm text-gray-500 mb-2">Customer Ordering Demo</p>
-        <button @click="router.push('/customer')"
+        <button @click="router.push('/customer/scan')"
           class="text-indigo-600 hover:text-indigo-800 text-sm font-medium">
           Open QR Scan Page
         </button>
@@ -58,6 +58,8 @@ const ROLE_ROUTES: Record<string, string> = {
   'admin':      'admin',
   'manager':    'manager',
   'wait_staff': 'waiter',   // ← exact string the DB/backend returns
+  'kitchen_staff': 'kitchen',
+  'biller': 'billing',
 }
 
 async function handleLogin() {
@@ -82,7 +84,7 @@ async function handleLogin() {
     }
 
     // Store auth state
-    auth.setAuth(role as 'admin' | 'manager' | 'wait_staff', data.user_id, data.name)
+    auth.setAuth(role as 'admin' | 'manager' | 'wait_staff' | 'kitchen_staff' | 'biller', data.user_id, data.name)
 
     if (data.restaurant_id) {
       localStorage.setItem('restaurant_id', data.restaurant_id)
