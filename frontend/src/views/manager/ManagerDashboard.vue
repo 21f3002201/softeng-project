@@ -56,8 +56,22 @@
                 >
                   + Add Dish
                 </button>
+                <button
+                  @click="reindexSemanticMenu"
+                  :disabled="semanticReindexing"
+                  class="px-4 py-2 rounded-lg border border-indigo-200 text-indigo-700 text-sm font-medium hover:bg-indigo-50 transition disabled:opacity-60"
+                >
+                  {{ semanticReindexing ? 'Reindexing…' : 'Reindex Semantic' }}
+                </button>
               </div>
             </div>
+            <p
+              v-if="semanticMessage"
+              class="px-5 py-2 text-xs"
+              :class="semanticError ? 'text-red-600' : 'text-emerald-600'"
+            >
+              {{ semanticMessage }}
+            </p>
 
             <!-- Loading -->
             <div v-if="menuLoading" class="p-10 text-center text-gray-400">Loading menu…</div>
@@ -333,11 +347,18 @@ type MenuItem = {
   raw_materials: RawMaterial[] | null
 }
 
+type ReindexResponse = {
+  indexed_count: number
+}
+
 // ── Menu state ────────────────────────────────────────────────────────────────
 const menuItems   = ref<MenuItem[]>([])
 const menuLoading = ref(false)
 const menuQuery   = ref('')
 const showUnavailable = ref(true)
+const semanticReindexing = ref(false)
+const semanticMessage = ref('')
+const semanticError = ref(false)
 
 type VegFilterVal = 'all' | 'veg' | 'nonveg'
 const vegFilter = ref<VegFilterVal>('all')
@@ -381,6 +402,31 @@ async function loadMenu() {
     menuItems.value = data
   } finally {
     menuLoading.value = false
+  }
+}
+
+async function reindexSemanticMenu() {
+  if (!restaurantId.value) {
+    semanticError.value = true
+    semanticMessage.value = 'Restaurant ID missing. Please log in again.'
+    return
+  }
+
+  semanticReindexing.value = true
+  semanticError.value = false
+  semanticMessage.value = ''
+
+  try {
+    const { data } = await api.post<ReindexResponse>('/ai/semantic/reindex-menu', null, {
+      params: { restaurant_id: restaurantId.value },
+    })
+    semanticMessage.value = `Semantic index updated for ${data.indexed_count} dish(es).`
+  } catch (e: unknown) {
+    const err = e as { response?: { data?: { detail?: string } } }
+    semanticError.value = true
+    semanticMessage.value = err?.response?.data?.detail ?? 'Semantic reindex failed. Check AI health endpoint.'
+  } finally {
+    semanticReindexing.value = false
   }
 }
 

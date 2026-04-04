@@ -1,0 +1,350 @@
+from __future__ import annotations
+
+import os
+from collections import Counter
+from typing import Any
+from uuid import UUID
+
+import sqlalchemy as sa
+from fastapi import APIRouter, Depends, HTTPException, Query
+from openai import OpenAI
+from pydantic import BaseModel
+from sqlmodel import Session
+
+from config import config
+from database import get_session
+
+router = APIRouter(prefix="/ai", tags=["ai"])
+
+EMBED_MODEL = "text-embedding-3-small"
+PROMO_MODEL = "gpt-5.4-nano"
+ALLOWED_PREVIEW_PHONE = "7352075812"
+
+
+def _get_openai_client() -> OpenAI:
+    api_key = config.get("OPENAI_API_KEY") or os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        raise HTTPException(status_code=500, detail="OPENAI_API_KEY is not configured")
+    return OpenAI(api_key=api_key)
+
+
+def _embedding_to_vector_literal(values: list[float]) -> str:
+    return "[" + ",".join(f"{v:.8f}" for v in values) + "]"
+
+
+def _ensure_embedding_schema(session: Session) -> None:
+    session.exec(sa.text("CREATE EXTENSION IF NOT EXISTS vector"))
+    session.exec(
+        sa.text(
+            """
+            CREATE TABLE IF NOT EXISTS menu_embeddings (
+                menu_id uuid PRIMARY KEY REFERENCES menu(id) ON DELETE CASCADE,
+                restaurant_id uuid NOT NULL,
+                dish_name text NOT NULL,
+                embedding vector(1536) NOT NULL,
+                updated_at timestamptz NOT NULL DEFAULT now()
+            )
+            """
+        )
+    )
+    session.exec(
+        sa.text(
+            "CREATE INDEX IF NOT EXISTS idx_menu_embeddings_restaurant ON menu_embeddings(restaurant_id)"
+        )
+    )
+    # Index creation can fail on empty/small tables in some setups; keep search functional anyway.
+    try:
+        session.exec(
+            sa.text(
+                """
+                CREATE INDEX IF NOT EXISTS idx_menu_embeddings_embedding
+                ON menu_embeddings USING ivfflat (embedding vector_cosine_ops) WITH (lists = 100)
+                """
+            )
+        )
+    except Exception:
+        pass
+
+
+class ReindexResponse(BaseModel):
+    indexed_count: int
+
+
+class AiHealthResponse(BaseModel):
+    database_ok: bool
+    openai_key_configured: bool
+    openai_check_ok: bool
+    details: dict[str, Any]
+
+
+@router.get("/health", response_model=AiHealthResponse)
+def ai_health(
+    deep_openai_check: bool = Query(False),
+    session: Session = Depends(get_session),
+):
+    details: dict[str, Any] = {}
+
+    database_ok = False
+    try:
+        session.exec(sa.text("SELECT 1"))
+        database_ok = True
+    except Exception as exc:
+        details["database_error"] = str(exc)
+
+    api_key = config.get("OPENAI_API_KEY") or os.getenv("OPENAI_API_KEY")
+    openai_key_configured = bool(api_key)
+    openai_check_ok = False
+
+    if openai_key_configured and deep_openai_check:
+        try:
+            client = _get_openai_client()
+            # Tiny embedding call for connectivity/auth verification.
+            _ = client.embeddings.create(model=EMBED_MODEL, input="health-check")
+            openai_check_ok = True
+        except Exception as exc:
+            details["openai_error"] = str(exc)
+    elif openai_key_configured:
+        # Shallow mode validates only key presence.
+        openai_check_ok = True
+
+    return AiHealthResponse(
+        database_ok=database_ok,
+        openai_key_configured=openai_key_configured,
+        openai_check_ok=openai_check_ok,
+        details=details,
+    )
+
+
+@router.post("/semantic/reindex-menu", response_model=ReindexResponse)
+def reindex_menu_embeddings(
+    restaurant_id: UUID | None = None,
+    session: Session = Depends(get_session),
+):
+    _ensure_embedding_schema(session)
+
+    if restaurant_id:
+        rows = session.exec(
+            sa.text(
+                """
+                SELECT id, restaurant_id, name
+                FROM menu
+                WHERE restaurant_id = :restaurant_id
+                  AND is_deleted = false
+                """
+            ),
+            {"restaurant_id": str(restaurant_id)},
+        ).all()
+    else:
+        rows = session.exec(
+            sa.text(
+                """
+                SELECT id, restaurant_id, name
+                FROM menu
+                WHERE is_deleted = false
+                """
+            )
+        ).all()
+
+    if not rows:
+        return ReindexResponse(indexed_count=0)
+
+    client = _get_openai_client()
+    indexed_count = 0
+
+    for row in rows:
+        embed = client.embeddings.create(model=EMBED_MODEL, input=row.name)
+        vector_literal = _embedding_to_vector_literal(embed.data[0].embedding)
+
+        session.exec(
+            sa.text(
+                """
+                INSERT INTO menu_embeddings (menu_id, restaurant_id, dish_name, embedding, updated_at)
+                VALUES (:menu_id, :restaurant_id, :dish_name, CAST(:embedding AS vector), now())
+                ON CONFLICT (menu_id)
+                DO UPDATE SET
+                    dish_name = EXCLUDED.dish_name,
+                    restaurant_id = EXCLUDED.restaurant_id,
+                    embedding = EXCLUDED.embedding,
+                    updated_at = now()
+                """
+            ),
+            {
+                "menu_id": str(row.id),
+                "restaurant_id": str(row.restaurant_id),
+                "dish_name": row.name,
+                "embedding": vector_literal,
+            },
+        )
+        indexed_count += 1
+
+    session.commit()
+    return ReindexResponse(indexed_count=indexed_count)
+
+
+class SemanticDish(BaseModel):
+    id: str
+    name: str
+    price: float
+    image_base64: str | None = None
+    similarity: float
+
+
+class SemanticSearchResponse(BaseModel):
+    query: str
+    results: list[SemanticDish]
+
+
+@router.get("/semantic/search", response_model=SemanticSearchResponse)
+def semantic_search_menu(
+    query: str = Query(..., min_length=2),
+    restaurant_id: UUID | None = None,
+    limit: int = Query(8, ge=1, le=30),
+    session: Session = Depends(get_session),
+):
+    _ensure_embedding_schema(session)
+
+    client = _get_openai_client()
+    query_embed = client.embeddings.create(model=EMBED_MODEL, input=query)
+    query_vector_literal = _embedding_to_vector_literal(query_embed.data[0].embedding)
+
+    if restaurant_id:
+        rows = session.exec(
+            sa.text(
+                """
+                SELECT
+                    m.id,
+                    m.name,
+                    m.price,
+                    m.image_base64,
+                    1 - (me.embedding <=> CAST(:query_embedding AS vector)) AS similarity
+                FROM menu_embeddings me
+                JOIN menu m ON m.id = me.menu_id
+                WHERE me.restaurant_id = CAST(:restaurant_id AS uuid)
+                  AND m.is_deleted = false
+                  AND m.is_available = true
+                ORDER BY me.embedding <=> CAST(:query_embedding AS vector)
+                LIMIT :limit
+                """
+            ),
+            {
+                "restaurant_id": str(restaurant_id),
+                "query_embedding": query_vector_literal,
+                "limit": limit,
+            },
+        ).all()
+    else:
+        rows = session.exec(
+            sa.text(
+                """
+                SELECT
+                    m.id,
+                    m.name,
+                    m.price,
+                    m.image_base64,
+                    1 - (me.embedding <=> CAST(:query_embedding AS vector)) AS similarity
+                FROM menu_embeddings me
+                JOIN menu m ON m.id = me.menu_id
+                WHERE m.is_deleted = false
+                  AND m.is_available = true
+                ORDER BY me.embedding <=> CAST(:query_embedding AS vector)
+                LIMIT :limit
+                """
+            ),
+            {
+                "query_embedding": query_vector_literal,
+                "limit": limit,
+            },
+        ).all()
+
+    return SemanticSearchResponse(
+        query=query,
+        results=[
+            SemanticDish(
+                id=str(row.id),
+                name=row.name,
+                price=float(row.price),
+                image_base64=row.image_base64,
+                similarity=float(row.similarity),
+            )
+            for row in rows
+        ],
+    )
+
+
+class MarketingPreviewRequest(BaseModel):
+    phone: str
+
+
+class MarketingPreviewResponse(BaseModel):
+    phone: str
+    order_count: int
+    top_dishes: list[str]
+    generated_message: str
+
+
+@router.post("/marketing/preview", response_model=MarketingPreviewResponse)
+def marketing_preview(
+    payload: MarketingPreviewRequest,
+    session: Session = Depends(get_session),
+):
+    if payload.phone != ALLOWED_PREVIEW_PHONE:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Preview is restricted to {ALLOWED_PREVIEW_PHONE}",
+        )
+
+    rows = session.exec(
+        sa.text(
+            """
+            SELECT m.name AS dish_name, o.quantity
+            FROM orders o
+            JOIN menu m ON m.id = o.menu_id
+            WHERE o.customer_ph_no = :phone
+            ORDER BY o.created_at DESC
+            LIMIT 100
+            """
+        ),
+        {"phone": payload.phone},
+    ).all()
+
+    if not rows:
+        return MarketingPreviewResponse(
+            phone=payload.phone,
+            order_count=0,
+            top_dishes=[],
+            generated_message=(
+                "Hi! We miss serving you. Try our chef specials today and get a complimentary dessert on orders above Rs 799."
+            ),
+        )
+
+    dish_counter: Counter[str] = Counter()
+    order_count = len(rows)
+    for row in rows:
+        dish_counter[row.dish_name] += int(row.quantity)
+
+    top_dishes = [name for name, _ in dish_counter.most_common(3)]
+
+    prompt = (
+        "Generate one short promotional SMS (max 220 chars) for a restaurant customer. "
+        f"Customer phone: {payload.phone}. "
+        f"Recent favorite dishes: {', '.join(top_dishes)}. "
+        "Tone: friendly, direct, no emojis, include a clear call to action."
+    )
+
+    client = _get_openai_client()
+    completion = client.chat.completions.create(
+        model=PROMO_MODEL,
+        messages=[
+            {"role": "system", "content": "You write concise restaurant marketing SMS copy."},
+            {"role": "user", "content": prompt},
+        ],
+        temperature=0.7,
+    )
+    generated = completion.choices[0].message.content or ""
+
+    return MarketingPreviewResponse(
+        phone=payload.phone,
+        order_count=order_count,
+        top_dishes=top_dishes,
+        generated_message=generated.strip(),
+    )
