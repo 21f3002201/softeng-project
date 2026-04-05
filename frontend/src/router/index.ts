@@ -12,16 +12,15 @@ const ROLE_ROUTES: Record<string, string> = {
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
-    
+    { path: '/',       name: 'user',       component: () => import('../views/LandingPage.vue') },
     { path: '/login',   name: 'login',   component: () => import('../views/Login.vue') },
     { path: '/admin',   name: 'admin',   component: () => import('../views/admin/AdminDashboard.vue'),     meta: { requiresAuth: true, role: 'admin' }         },
     { path: '/manager', name: 'manager', component: () => import('../views/manager/ManagerDashboard.vue'), meta: { requiresAuth: true, role: 'manager' }       },
     { path: '/waiter',  name: 'waiter',  component: () => import('../views/waiter/WaiterDashboard.vue'),   meta: { requiresAuth: true, role: 'wait_staff' }    },
     { path: '/kitchen', name: 'kitchen', component: () => import('../views/kitchen/KitchenDashboard.vue'), meta: { requiresAuth: true, role: 'kitchen_staff' } },
     { path: '/cashier', name: 'cashier', component: () => import('../views/cashier/CashierDashboard.vue'), meta: { requiresAuth: true, role: 'cashier' }       },
-    { path: '/',       name: 'user',       component: () => import('../views/LandingPage.vue') },
     { path: '/customer/order', name: 'customer-order', component: () => import('../views/customer/CustomerOrder.vue') },
-    { path: '/:pathMatch(.*)*', redirect: '/login' },
+    { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
 

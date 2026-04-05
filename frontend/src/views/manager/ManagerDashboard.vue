@@ -15,8 +15,36 @@
         <!-- ── DASHBOARD ─────────────────────────────────────── -->
         <section v-if="activeSectionId === 'dashboard'" class="space-y-6">
           <SummaryCards :cards="summaryCards" />
-          <div class="bg-white rounded-2xl border border-gray-200 p-8 text-center text-gray-400">
-            More dashboard widgets coming soon.
+
+          <!-- Row 1: Daily Revenue line + Order Status doughnut -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-white rounded-2xl border border-gray-200 p-5">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-base font-semibold text-gray-900">Daily Revenue & Orders</h2>
+                <span class="text-xs text-gray-400">Last 30 days</span>
+              </div>
+              <div v-if="dashLoading" class="h-64 flex items-center justify-center text-gray-400">Loading…</div>
+              <div v-else-if="!dashStats?.daily?.length" class="h-64 flex items-center justify-center text-gray-400">No data yet</div>
+              <div v-else class="relative h-64 w-full"><canvas ref="lineChartRef"></canvas></div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-gray-200 p-5">
+              <h2 class="text-base font-semibold text-gray-900 mb-4">Order Status</h2>
+              <div v-if="dashLoading" class="h-64 flex items-center justify-center text-gray-400">Loading…</div>
+              <div v-else-if="!dashStats?.status_breakdown?.length" class="h-64 flex items-center justify-center text-gray-400">No orders yet</div>
+              <div v-else class="relative h-64 w-full flex items-center justify-center"><canvas ref="statusChartRef"></canvas></div>
+            </div>
+          </div>
+
+          <!-- Row 2: Top selling items bar chart -->
+          <div class="bg-white rounded-2xl border border-gray-200 p-5">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-base font-semibold text-gray-900">Top Selling Items</h2>
+              <span class="text-xs text-gray-400">Last 30 days · by quantity</span>
+            </div>
+            <div v-if="dashLoading" class="h-64 flex items-center justify-center text-gray-400">Loading…</div>
+            <div v-else-if="!dashStats?.top_items?.length" class="h-64 flex items-center justify-center text-gray-400">No sales data yet</div>
+            <div v-else class="relative h-64 w-full"><canvas ref="topItemsChartRef"></canvas></div>
           </div>
         </section>
 
@@ -128,7 +156,99 @@
           </div>
         </section>
 
-        <!-- ── OTHER SECTIONS ─────────────────────────────────── -->
+        <!-- ── TABLES & ORDERS ───────────────────────────────────── -->
+        <section v-else-if="activeSectionId === 'tables'" class="space-y-6">
+          <ManagerTableView :restaurant-id="restaurantId" />
+          <div class="bg-white rounded-2xl border border-gray-200">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-gray-200">
+              <div><h2 class="text-base font-semibold text-gray-900">Past Orders</h2><p class="text-sm text-gray-500">Latest 50 orders</p></div>
+              <button @click="loadPastOrders" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium">Refresh</button>
+            </div>
+            <div v-if="ordersLoading" class="p-8 text-center text-gray-400">Loading…</div>
+            <div v-else class="overflow-x-auto">
+              <table class="min-w-full text-sm">
+                <thead class="bg-gray-50 text-gray-600">
+                  <tr>
+                    <th class="text-left font-medium px-5 py-3">Item</th>
+                    <th class="text-center font-medium px-5 py-3">Qty</th>
+                    <th class="text-right font-medium px-5 py-3">Amount</th>
+                    <th class="text-left font-medium px-5 py-3">Table</th>
+                    <th class="text-left font-medium px-5 py-3">Phone</th>
+                    <th class="text-left font-medium px-5 py-3">Status</th>
+                    <th class="text-left font-medium px-5 py-3">Time</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="order in pastOrders" :key="order.id" class="border-t border-gray-100 hover:bg-gray-50">
+                    <td class="px-5 py-3 font-medium text-gray-900">{{ order.menu_name }}</td>
+                    <td class="px-5 py-3 text-center text-gray-600">{{ order.quantity }}</td>
+                    <td class="px-5 py-3 text-right font-medium text-gray-900">{{ order.amount.toFixed(2) }}</td>
+                    <td class="px-5 py-3 text-gray-600">{{ order.table_no ? `T${order.table_no}` : 'Takeaway' }}</td>
+                    <td class="px-5 py-3 text-gray-600">{{ order.customer_ph_no }}</td>
+                    <td class="px-5 py-3"><span class="inline-flex px-2.5 py-1 rounded-full text-xs font-medium" :class="orderStatusClass(order.status)">{{ order.status }}</span></td>
+                    <td class="px-5 py-3 text-gray-500 text-xs">{{ formatDate(order.created_at) }}</td>
+                  </tr>
+                  <tr v-if="pastOrders.length === 0"><td colspan="7" class="px-5 py-8 text-center text-gray-400">No orders yet</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── KITCHEN DISPLAY ───────────────────────────────────── -->
+        <section v-else-if="activeSectionId === 'kitchen'" class="space-y-0 -mx-6 -my-6">
+          <ManagerKitchenView :restaurant-id="restaurantId" />
+        </section>
+
+        <!-- ── BILLING ────────────────────────────────────────────── -->
+        <section v-else-if="activeSectionId === 'billing'" class="space-y-6">
+          <ManagerCashierView :restaurant-id="restaurantId" />
+          <div class="bg-white rounded-2xl border border-gray-200">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-gray-200">
+              <div><h2 class="text-base font-semibold text-gray-900">Bills History</h2><p class="text-sm text-gray-500">Latest 50 bills</p></div>
+              <button @click="loadBills" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium">Refresh</button>
+            </div>
+            <div v-if="billsLoading" class="p-8 text-center text-gray-400">Loading…</div>
+            <div v-else class="overflow-x-auto">
+              <table class="min-w-full text-sm">
+                <thead class="bg-gray-50 text-gray-600">
+                  <tr>
+                    <th class="text-left font-medium px-5 py-3">Bill ID</th>
+                    <th class="text-left font-medium px-5 py-3">Table</th>
+                    <th class="text-left font-medium px-5 py-3">Phone</th>
+                    <th class="text-right font-medium px-5 py-3">Total</th>
+                    <th class="text-right font-medium px-5 py-3">Tax</th>
+                    <th class="text-right font-medium px-5 py-3">Final</th>
+                    <th class="text-left font-medium px-5 py-3">Payment</th>
+                    <th class="text-left font-medium px-5 py-3">Status</th>
+                    <th class="text-left font-medium px-5 py-3">Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="bill in bills" :key="bill.id" class="border-t border-gray-100 hover:bg-gray-50">
+                    <td class="px-5 py-3 font-mono text-xs text-gray-500">{{ bill.id.slice(0,8).toUpperCase() }}</td>
+                    <td class="px-5 py-3 text-gray-700">{{ bill.table_no ? `T${bill.table_no}` : 'Takeaway' }}</td>
+                    <td class="px-5 py-3 text-gray-600">{{ bill.customer_ph_no }}</td>
+                    <td class="px-5 py-3 text-right text-gray-700">{{ bill.total_amount.toFixed(2) }}</td>
+                    <td class="px-5 py-3 text-right text-gray-500">{{ bill.tax_amount.toFixed(2) }}</td>
+                    <td class="px-5 py-3 text-right font-semibold text-gray-900">{{ bill.final_amount.toFixed(2) }}</td>
+                    <td class="px-5 py-3 text-gray-600 capitalize">{{ bill.payment_method }}</td>
+                    <td class="px-5 py-3">
+                      <span class="inline-flex px-2.5 py-1 rounded-full text-xs font-medium"
+                        :class="bill.payment_status ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-yellow-50 text-yellow-700 border border-yellow-200'">
+                        {{ bill.payment_status ? 'Paid' : 'Pending' }}
+                      </span>
+                    </td>
+                    <td class="px-5 py-3 text-gray-500 text-xs">{{ formatDate(bill.created_at) }}</td>
+                  </tr>
+                  <tr v-if="bills.length === 0"><td colspan="9" class="px-5 py-8 text-center text-gray-400">No bills yet</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── FALLBACK ──────────────────────────────────────────── -->
         <section v-else class="bg-white rounded-2xl border border-gray-200 p-8 text-center text-gray-400">
           Coming soon.
         </section>
@@ -295,10 +415,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, reactive } from 'vue'
+import { ref, computed, onMounted, reactive, watch, nextTick } from 'vue'
+import { Chart, registerables } from 'chart.js'
+Chart.register(...registerables)
 import AdminSidebar from '../../components/admin/AdminSidebar.vue'
 import AdminTopbar from '../../components/admin/AdminTopbar.vue'
 import SummaryCards from '../../components/admin/SummaryCards.vue'
+import ManagerTableView from '../../components/manager/ManagerTableView.vue'
+import ManagerKitchenView from '../../components/manager/ManagerKitchenView.vue'
+import ManagerCashierView from '../../components/manager/ManagerCashierView.vue'
 import { api } from '../../composables/useApi'
 
 // ── Sidebar ───────────────────────────────────────────────────────────────────
@@ -309,13 +434,11 @@ const sections = [
   { id: 'staff',     label: 'Staff & Shifts' },
   { id: 'tables',    label: 'Tables & Orders' },
   { id: 'kitchen',   label: 'Kitchen Display' },
-  { id: 'cashier',   label: 'Billing' },
+  { id: 'billing',   label: 'Billing' },
 ]
 const activeSectionId = ref('dashboard')
 
 // ── Restaurant context ────────────────────────────────────────────────────────
-// restaurant_id is a UUID stored in localStorage after login
-// Your login endpoint should return it; store it alongside role.
 const restaurantId = ref<string>(localStorage.getItem('restaurant_id') ?? '')
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -358,14 +481,10 @@ const filteredItems = computed(() => {
 })
 
 const summaryCards = computed(() => [
-  { label: 'Total Items',   value: String(menuItems.value.length),                      helper: 'In menu' },
-  { label: 'Available',     value: String(menuItems.value.filter((i) => i.is_available).length),  helper: 'Visible to customers' },
-  { label: 'Unavailable',   value: String(menuItems.value.filter((i) => !i.is_available).length), helper: 'Hidden from customers' },
-  { label: 'Avg Price',     value: menuItems.value.length
-      ? '₹' + (menuItems.value.reduce((s, i) => s + i.price, 0) / menuItems.value.length).toFixed(0)
-      : '₹0',
-    helper: 'Across all items'
-  },
+  { label: 'Total Revenue', value: dashStats.value ? '₹' + dashStats.value.total_revenue.toLocaleString('en-IN') : '₹0', helper: 'Last 30 days' },
+  { label: 'Total Orders',  value: dashStats.value ? String(dashStats.value.total_orders) : '0', helper: 'Last 30 days' },
+  { label: 'Menu Items',    value: String(menuItems.value.length), helper: 'Active dishes' },
+  { label: 'Avg Price',     value: menuItems.value.length ? '₹' + (menuItems.value.reduce((s, i) => s + i.price, 0) / menuItems.value.length).toFixed(0) : '₹0', helper: 'Across all items' },
 ])
 
 async function loadMenu() {
@@ -531,5 +650,217 @@ async function confirmDelete() {
   }
 }
 
-onMounted(loadMenu)
+// ── Dashboard charts ─────────────────────────────────────────────────────────
+type DashStats = {
+  total_revenue: number; total_orders: number
+  daily: { date: string; orders: number; revenue: number }[]
+  top_items: { name: string; qty_sold: number; revenue: number }[]
+  status_breakdown: { status: string; count: number }[]
+}
+const dashStats   = ref<DashStats | null>(null)
+const dashLoading = ref(false)
+
+const lineChartRef     = ref<HTMLCanvasElement | null>(null)
+const statusChartRef   = ref<HTMLCanvasElement | null>(null)
+const topItemsChartRef = ref<HTMLCanvasElement | null>(null)
+let lineChart:     Chart | null = null
+let statusChart:   Chart | null = null
+let topItemsChart: Chart | null = null
+
+const CHART_COLORS = ['#6366f1','#8b5cf6','#ec4899','#f59e0b','#10b981','#3b82f6','#f97316','#14b8a6']
+const STATUS_COLORS: Record<string, string> = {
+  pending:   '#f59e0b',
+  preparing: '#3b82f6',
+  ready:     '#10b981',
+  completed: '#6366f1',
+  done:      '#9ca3af',
+  cancelled: '#ef4444',
+}
+
+async function loadDashboard() {
+  if (!restaurantId.value) return
+  dashLoading.value = true
+  try {
+    const { data } = await api.get<DashStats>(`/manager/dashboard/${restaurantId.value}`)
+    dashStats.value = data
+  } catch(e) {
+    console.error('[Manager] loadDashboard error:', e)
+  } finally {
+    dashLoading.value = false
+  }
+}
+
+function renderLineChart() {
+  if (!lineChartRef.value || !dashStats.value?.daily?.length) return
+  lineChart?.destroy()
+  const daily = dashStats.value.daily
+  lineChart = new Chart(lineChartRef.value, {
+    type: 'line',
+    data: {
+      labels: daily.map((r) => new Date(r.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })),
+      datasets: [
+        {
+          label: 'Revenue (₹)',
+          data: daily.map((r) => r.revenue),
+          borderColor: '#6366f1',
+          backgroundColor: 'rgba(99,102,241,0.08)',
+          tension: 0.4, fill: true, pointRadius: 3, yAxisID: 'y',
+        },
+        {
+          label: 'Orders',
+          data: daily.map((r) => r.orders),
+          borderColor: '#10b981',
+          backgroundColor: 'transparent',
+          tension: 0.4, fill: false, pointRadius: 3, borderDash: [4,3], yAxisID: 'y1',
+        },
+      ],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+        tooltip: { callbacks: { label: (ctx) => ctx.datasetIndex === 0 ? ` ₹${Number(ctx.raw).toLocaleString('en-IN')}` : ` ${ctx.raw} orders` } },
+      },
+      scales: {
+        y:  { beginAtZero: true, position: 'left',  grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { callback: (v) => '₹' + Number(v).toLocaleString('en-IN') } },
+        y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, ticks: { stepSize: 1 } },
+        x:  { grid: { display: false } },
+      },
+    },
+  })
+}
+
+function renderStatusChart() {
+  if (!statusChartRef.value || !dashStats.value?.status_breakdown?.length) return
+  statusChart?.destroy()
+  const sb = dashStats.value.status_breakdown
+  statusChart = new Chart(statusChartRef.value, {
+    type: 'doughnut',
+    data: {
+      labels: sb.map((r) => r.status.charAt(0).toUpperCase() + r.status.slice(1)),
+      datasets: [{ data: sb.map((r) => r.count), backgroundColor: sb.map((r) => STATUS_COLORS[r.status] ?? '#9ca3af'), borderWidth: 2, borderColor: '#fff' }],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } },
+        tooltip: { callbacks: { label: (ctx) => ` ${ctx.label}: ${ctx.raw} orders` } },
+      },
+    },
+  })
+}
+
+function renderTopItemsChart() {
+  if (!topItemsChartRef.value || !dashStats.value?.top_items?.length) return
+  topItemsChart?.destroy()
+  const items = dashStats.value.top_items
+  topItemsChart = new Chart(topItemsChartRef.value, {
+    type: 'bar',
+    data: {
+      labels: items.map((i) => i.name.length > 16 ? i.name.slice(0,16)+'…' : i.name),
+      datasets: [
+        {
+          label: 'Qty Sold',
+          data: items.map((i) => i.qty_sold),
+          backgroundColor: CHART_COLORS,
+          borderRadius: 6, borderSkipped: false, yAxisID: 'y',
+        },
+        {
+          label: 'Revenue (₹)',
+          data: items.map((i) => i.revenue),
+          backgroundColor: CHART_COLORS.map((c) => c + '55'),
+          borderColor: CHART_COLORS,
+          borderWidth: 2, borderRadius: 6, borderSkipped: false, yAxisID: 'y1',
+        },
+      ],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+        tooltip: { callbacks: { label: (ctx) => ctx.datasetIndex === 0 ? ` ${ctx.raw} sold` : ` ₹${Number(ctx.raw).toLocaleString('en-IN')}` } },
+      },
+      scales: {
+        y:  { beginAtZero: true, position: 'left',  grid: { color: 'rgba(0,0,0,0.05)' }, title: { display: true, text: 'Qty Sold' } },
+        y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, ticks: { callback: (v) => '₹' + Number(v).toLocaleString('en-IN') } },
+        x:  { grid: { display: false } },
+      },
+    },
+  })
+}
+
+// ── Past Orders ──────────────────────────────────────────────────────────────
+type PastOrder = {
+  id: string; menu_name: string; price: number; quantity: number; amount: number
+  table_no: number | null; status: string; customer_ph_no: string
+  order_group_id: string | null; created_at: string
+}
+const pastOrders    = ref<PastOrder[]>([])
+const ordersLoading = ref(false)
+
+async function loadPastOrders() {
+  if (!restaurantId.value) return
+  ordersLoading.value = true
+  try {
+    const { data } = await api.get<PastOrder[]>(`/manager/orders/${restaurantId.value}`)
+    pastOrders.value = data
+  } finally { ordersLoading.value = false }
+}
+
+function orderStatusClass(s: string) {
+  const map: Record<string, string> = {
+    pending:   'bg-yellow-50 text-yellow-700 border border-yellow-200',
+    preparing: 'bg-blue-50 text-blue-700 border border-blue-200',
+    ready:     'bg-green-50 text-green-700 border border-green-200',
+    completed: 'bg-indigo-50 text-indigo-600 border border-indigo-200',
+    done:      'bg-gray-100 text-gray-500 border border-gray-200',
+    cancelled: 'bg-red-50 text-red-700 border border-red-200',
+  }
+  return map[s] ?? 'bg-gray-100 text-gray-500'
+}
+
+function formatDate(dateStr: string) {
+  return new Date(dateStr).toLocaleString('en-IN', {
+    day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+  })
+}
+
+// ── Bills ─────────────────────────────────────────────────────────────────────
+type Bill = {
+  id: string; created_at: string; total_amount: number; tax_amount: number
+  discount_amount: number; final_amount: number; payment_method: string
+  payment_status: boolean; order_id: string; table_no: number | null
+  customer_ph_no: string; order_group_id: string | null
+}
+const bills        = ref<Bill[]>([])
+const billsLoading = ref(false)
+
+async function loadBills() {
+  if (!restaurantId.value) return
+  billsLoading.value = true
+  try {
+    const { data } = await api.get<Bill[]>(`/manager/bills/${restaurantId.value}`)
+    bills.value = data
+  } finally { billsLoading.value = false }
+}
+
+watch(activeSectionId, (id) => {
+  if (id === 'tables')    loadPastOrders()
+  if (id === 'billing')   loadBills()
+  if (id === 'dashboard') loadDashboard()
+})
+
+// Render charts after dashLoading → false and canvas is in DOM
+watch(dashLoading, async (loading) => {
+  if (!loading && dashStats.value) {
+    await nextTick()
+    await nextTick() // two ticks: first renders v-else, second mounts canvas
+    renderLineChart()
+    renderStatusChart()
+    renderTopItemsChart()
+  }
+})
+
+onMounted(() => { loadMenu(); loadDashboard() })
 </script>

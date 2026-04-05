@@ -6,7 +6,7 @@ from sqlmodel import Session, select
 from sqlalchemy import func
 
 from database import get_session
-from models import Orders, Menu, Restaurants, Feedback
+from models import Orders, Menu, Restaurants, Feedback, Bills
 
 router = APIRouter(prefix="/customer", tags=["customer"])
 
@@ -48,8 +48,11 @@ def get_restaurant_info(
     session: Session = Depends(get_session),
 ):
     r = session.get(Restaurants, restaurant_id)
-    if not r or r.blocked:
-        raise HTTPException(status_code=404, detail="Restaurant not found or unavailable")
+    if not r:
+        raise HTTPException(status_code=404, detail="Restaurant not found")
+    # Explicit boolean check — avoids SQLModel bool mapping quirks
+    if r.blocked is True or r.blocked == 1:
+        raise HTTPException(status_code=403, detail="Restaurant is currently unavailable")
     return {
         "id":           str(r.id),
         "name":         r.name,
@@ -201,6 +204,23 @@ def process_payment(
     for order in orders:
         order.status = "done"
         session.add(order)
+
+    # ── Create bill records ────────────────────────────────────────────────────
+    for order in orders:
+        menu_item  = session.get(Menu, order.menu_id)
+        item_price = (menu_item.price if menu_item else 0) * order.quantity
+        item_tax   = round(item_price * 0.10, 2)
+
+        bill = Bills(
+            total_amount    = round(item_price, 2),
+            tax_amount      = item_tax,
+            discount_amount = None,
+            final_amount    = round(item_price + item_tax, 2),
+            payment_method  = payload.payment_method,
+            payment_status  = True,
+            order_id        = order.id,
+        )
+        session.add(bill)
 
     session.commit()
 

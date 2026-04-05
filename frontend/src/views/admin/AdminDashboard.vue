@@ -22,7 +22,9 @@
               <h2 class="text-base font-semibold text-gray-900 mb-4">Revenue by Restaurant</h2>
               <div v-if="salesLoading" class="h-64 flex items-center justify-center text-gray-400">Loading…</div>
               <div v-else-if="salesData.length === 0" class="h-64 flex items-center justify-center text-gray-400">No sales data yet</div>
-              <canvas v-else ref="barChartRef" style="height:256px"></canvas>
+              <div v-else class="relative h-64 w-full">
+                <canvas ref="barChartRef"></canvas>
+              </div>
             </div>
 
             <!-- Orders Doughnut Chart -->
@@ -30,7 +32,9 @@
               <h2 class="text-base font-semibold text-gray-900 mb-4">Orders by Restaurant</h2>
               <div v-if="salesLoading" class="h-64 flex items-center justify-center text-gray-400">Loading…</div>
               <div v-else-if="salesData.length === 0" class="h-64 flex items-center justify-center text-gray-400">No data yet</div>
-              <canvas v-else ref="doughnutChartRef" style="height:256px"></canvas>
+              <div v-else class="relative h-64 w-full flex items-center justify-center">
+                <canvas ref="doughnutChartRef"></canvas>
+              </div>
             </div>
           </div>
 
@@ -42,7 +46,9 @@
             </div>
             <div v-if="dailyLoading" class="h-64 flex items-center justify-center text-gray-400">Loading…</div>
             <div v-else-if="dailyData.length === 0" class="h-64 flex items-center justify-center text-gray-400">No orders in last 30 days</div>
-            <canvas v-else ref="lineChartRef" style="height:256px"></canvas>
+            <div v-else class="relative h-64 w-full">
+              <canvas ref="lineChartRef"></canvas>
+            </div>
           </div>
 
           <!-- Restaurant Ranking Table -->
@@ -237,7 +243,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, nextTick, reactive } from 'vue'
+import { ref, computed, onMounted, nextTick, reactive, watch } from 'vue'
 import AdminSidebar from '../../components/admin/AdminSidebar.vue'
 import AdminTopbar from '../../components/admin/AdminTopbar.vue'
 import SummaryCards from '../../components/admin/SummaryCards.vue'
@@ -406,9 +412,8 @@ async function loadSales() {
   try {
     const { data } = await api.get<SalesRow[]>('/admin/sales/summary')
     salesData.value = data
-    await nextTick()
-    renderBarChart()
-    renderDoughnutChart()
+  } catch(e) {
+    console.error('[Admin] loadSales error:', e)
   } finally {
     salesLoading.value = false
   }
@@ -419,8 +424,8 @@ async function loadDailyData() {
   try {
     const { data } = await api.get<DailyRow[]>('/admin/sales/daily')
     dailyData.value = data
-    await nextTick()
-    renderLineChart()
+  } catch(e) {
+    console.error('[Admin] loadDailyData error:', e)
   } finally {
     dailyLoading.value = false
   }
@@ -432,19 +437,30 @@ function renderBarChart() {
   barChart = new Chart(barChartRef.value, {
     type: 'bar',
     data: {
-      labels: salesData.value.map((r) => r.name),
+      labels: salesData.value.map((r) => r.name.length > 14 ? r.name.slice(0,14)+'…' : r.name),
       datasets: [{
         label: 'Revenue (₹)',
         data: salesData.value.map((r) => r.revenue),
         backgroundColor: COLORS,
-        borderRadius: 6,
+        borderRadius: 8,
+        borderSkipped: false,
       }],
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
-      scales: { y: { beginAtZero: true } },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => ` ₹${Number(ctx.raw).toLocaleString('en-IN')}`,
+          },
+        },
+      },
+      scales: {
+        y: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { callback: (v) => '₹' + Number(v).toLocaleString('en-IN') } },
+        x: { grid: { display: false } },
+      },
     },
   })
 }
@@ -474,24 +490,75 @@ function renderLineChart() {
   lineChart = new Chart(lineChartRef.value, {
     type: 'line',
     data: {
-      labels: dailyData.value.map((r) => r.date),
-      datasets: [{
-        label: 'Revenue (₹)',
-        data: dailyData.value.map((r) => r.revenue),
-        borderColor: '#6366f1',
-        backgroundColor: 'rgba(99,102,241,0.08)',
-        tension: 0.4,
-        fill: true,
-        pointRadius: 3,
-      }],
+      labels: dailyData.value.map((r) => {
+        const d = new Date(r.date)
+        return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+      }),
+      datasets: [
+        {
+          label: 'Revenue (₹)',
+          data: dailyData.value.map((r) => r.revenue),
+          borderColor: '#6366f1',
+          backgroundColor: 'rgba(99,102,241,0.10)',
+          tension: 0.4,
+          fill: true,
+          pointRadius: 4,
+          pointHoverRadius: 6,
+          yAxisID: 'y',
+        },
+        {
+          label: 'Orders',
+          data: dailyData.value.map((r) => r.orders),
+          borderColor: '#10b981',
+          backgroundColor: 'transparent',
+          tension: 0.4,
+          fill: false,
+          pointRadius: 3,
+          borderDash: [4, 3],
+          yAxisID: 'y1',
+        },
+      ],
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      scales: { y: { beginAtZero: true } },
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => ctx.datasetIndex === 0
+              ? ` ₹${Number(ctx.raw).toLocaleString('en-IN')}`
+              : ` ${ctx.raw} orders`,
+          },
+        },
+      },
+      scales: {
+        y:  { beginAtZero: true, position: 'left',  grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { callback: (v) => '₹' + Number(v).toLocaleString('en-IN') } },
+        y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, ticks: { stepSize: 1 } },
+        x:  { grid: { display: false } },
+      },
     },
   })
 }
+
+// Watch salesData — renders charts only after canvas is in DOM
+watch(salesLoading, async (loading) => {
+  if (!loading && salesData.value.length > 0) {
+    await nextTick()
+    await nextTick() // two ticks needed: first renders v-else, second mounts canvas
+    renderBarChart()
+    renderDoughnutChart()
+  }
+})
+
+watch(dailyLoading, async (loading) => {
+  if (!loading && dailyData.value.length > 0) {
+    await nextTick()
+    await nextTick()
+    renderLineChart()
+  }
+})
 
 onMounted(() => {
   loadRestaurants()

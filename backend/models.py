@@ -214,6 +214,37 @@ class Feedback(SQLModel, table=True):
     )
 
 
+
+# ─── Bills ────────────────────────────────────────────────────────────────────
+
+class Bills(SQLModel, table=True):
+    __tablename__ = "bills"
+
+    id: uuid.UUID = Field(
+        default_factory=uuid.uuid4,
+        sa_column=sa.Column(PG_UUID(as_uuid=True), primary_key=True,
+                            server_default=text("gen_random_uuid()"))
+    )
+    created_at: Optional[datetime] = Field(
+        default=None,
+        sa_column=sa.Column(sa.TIMESTAMP(timezone=True), server_default=text("now()"))
+    )
+    total_amount: float
+    tax_amount: float
+    discount_amount: Optional[float] = None
+    final_amount: float
+    payment_method: str   # payment_method_enum in DB
+    payment_status: bool = False
+    updated_at: Optional[datetime] = Field(
+        default=None,
+        sa_column=sa.Column(sa.TIMESTAMP(timezone=True), server_default=text("now()"))
+    )
+    order_id: uuid.UUID = Field(
+        sa_column=sa.Column(PG_UUID(as_uuid=True),
+                            sa.ForeignKey("orders.id"), nullable=False)
+    )
+
+
 # ─── Inventory ────────────────────────────────────────────────────────────────
 
 class Inventory(SQLModel, table=True):

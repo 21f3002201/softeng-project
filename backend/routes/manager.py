@@ -6,7 +6,7 @@ from pydantic import BaseModel, field_validator
 from sqlmodel import Session, select
 
 from database import get_session
-from models import Menu
+from models import Menu, Orders, Bills
 from security import decode_access_token
 
 router = APIRouter(prefix="/manager", tags=["manager"])
@@ -179,3 +179,166 @@ def toggle_availability(
     session.commit()
     session.refresh(item)
     return {"id": str(item.id), "is_available": item.is_available}
+
+
+# ─── Past Orders (view-only) ──────────────────────────────────────────────────
+
+@router.get("/orders/{restaurant_id}")
+def get_past_orders(
+    restaurant_id: uuid.UUID,
+    limit: int = 50,
+    session: Session = Depends(get_session),
+    _: dict = Depends(require_manager),
+):
+    """Returns all orders for the restaurant, latest first."""
+    rows = session.exec(
+        select(Orders, Menu.name, Menu.price)
+        .join(Menu, Menu.id == Orders.menu_id)
+        .where(Orders.restaurant_id == restaurant_id)
+        .order_by(Orders.created_at.desc())
+        .limit(limit)
+    ).all()
+
+    return [
+        {
+            "id":             str(r.Orders.id),
+            "menu_name":      r.name,
+            "price":          r.price,
+            "quantity":       r.Orders.quantity,
+            "amount":         r.price * r.Orders.quantity,
+            "table_no":       r.Orders.table_no,
+            "status":         r.Orders.status,
+            "customer_ph_no": r.Orders.customer_ph_no,
+            "order_group_id": str(r.Orders.order_group_id) if r.Orders.order_group_id else None,
+            "created_at":     str(r.Orders.created_at),
+        }
+        for r in rows
+    ]
+
+
+# ─── Bills (view-only) ────────────────────────────────────────────────────────
+
+@router.get("/bills/{restaurant_id}")
+def get_bills(
+    restaurant_id: uuid.UUID,
+    limit: int = 50,
+    session: Session = Depends(get_session),
+    _: dict = Depends(require_manager),
+):
+    """
+    Returns all bills for the restaurant joined with order info, latest first.
+    Bills are linked to orders via bills.order_id → orders.id.
+    """
+    rows = session.exec(
+        select(Bills, Orders.table_no, Orders.customer_ph_no,
+               Orders.order_group_id, Orders.created_at.label("order_created_at"))
+        .join(Orders, Orders.id == Bills.order_id)
+        .where(Orders.restaurant_id == restaurant_id)
+        .order_by(Bills.created_at.desc())
+        .limit(limit)
+    ).all()
+
+    return [
+        {
+            "id":               str(r.Bills.id),
+            "created_at":       str(r.Bills.created_at),
+            "total_amount":     float(r.Bills.total_amount),
+            "tax_amount":       float(r.Bills.tax_amount),
+            "discount_amount":  float(r.Bills.discount_amount) if r.Bills.discount_amount else 0,
+            "final_amount":     float(r.Bills.final_amount),
+            "payment_method":   r.Bills.payment_method,
+            "payment_status":   r.Bills.payment_status,
+            "order_id":         str(r.Bills.order_id),
+            "table_no":         r.table_no,
+            "customer_ph_no":   r.customer_ph_no,
+            "order_group_id":   str(r.order_group_id) if r.order_group_id else None,
+        }
+        for r in rows
+    ]
+
+# ─── Dashboard stats ──────────────────────────────────────────────────────────
+
+@router.get("/dashboard/{restaurant_id}")
+def get_dashboard_stats(
+    restaurant_id: uuid.UUID,
+    days: int = 30,
+    session: Session = Depends(get_session),
+    _: dict = Depends(require_manager),
+):
+    """
+    Returns all stats needed for the manager dashboard:
+    - daily revenue + orders (last N days)
+    - top selling items (by qty)
+    - order status breakdown
+    - total revenue & orders
+    """
+    from datetime import date, timedelta
+    from sqlalchemy import cast, func, Date as SADate
+
+    cutoff = date.today() - timedelta(days=days)
+
+    # Daily revenue + orders
+    daily_rows = session.exec(
+        select(
+            cast(Orders.created_at, SADate).label("day"),
+            func.count(Orders.id).label("orders"),
+            func.coalesce(func.sum(Orders.quantity * Menu.price), 0).label("revenue"),
+        )
+        .join(Menu, Menu.id == Orders.menu_id)
+        .where(
+            Orders.restaurant_id == restaurant_id,
+            Orders.created_at >= cutoff,
+            Menu.is_deleted == False,          # noqa: E712
+        )
+        .group_by("day")
+        .order_by("day")
+    ).all()
+
+    # Top selling items
+    top_items = session.exec(
+        select(
+            Menu.name,
+            func.sum(Orders.quantity).label("qty_sold"),
+            func.sum(Orders.quantity * Menu.price).label("revenue"),
+        )
+        .join(Orders, Orders.menu_id == Menu.id)
+        .where(
+            Orders.restaurant_id == restaurant_id,
+            Orders.created_at >= cutoff,
+            Menu.is_deleted == False,          # noqa: E712
+        )
+        .group_by(Menu.id, Menu.name)
+        .order_by(func.sum(Orders.quantity).desc())
+        .limit(8)
+    ).all()
+
+    # Order status breakdown
+    status_rows = session.exec(
+        select(Orders.status, func.count(Orders.id).label("count"))
+        .where(
+            Orders.restaurant_id == restaurant_id,
+            Orders.created_at >= cutoff,
+        )
+        .group_by(Orders.status)
+    ).all()
+
+    # Totals
+    total_revenue = sum(float(r.revenue) for r in daily_rows)
+    total_orders  = sum(r.orders for r in daily_rows)
+
+    return {
+        "total_revenue": round(total_revenue, 2),
+        "total_orders":  total_orders,
+        "daily": [
+            {"date": str(r.day), "orders": r.orders, "revenue": float(r.revenue)}
+            for r in daily_rows
+        ],
+        "top_items": [
+            {"name": r.name, "qty_sold": int(r.qty_sold), "revenue": float(r.revenue)}
+            for r in top_items
+        ],
+        "status_breakdown": [
+            {"status": r.status, "count": r.count}
+            for r in status_rows
+        ],
+    }

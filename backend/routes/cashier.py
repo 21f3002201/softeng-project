@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from database import get_session
-from models import Orders, Menu, Tables, Feedback
+from models import Orders, Menu, Tables, Feedback, Bills
 from security import decode_access_token
 
 router = APIRouter(prefix="/cashier", tags=["cashier"])
@@ -146,6 +146,36 @@ def process_payment(
         table.status = "available"
         session.add(table)
 
+    # ── Create a bill record for each order ───────────────────────────────────
+    # Fetch menu prices for amount calculation
+    from sqlalchemy import func as sqlfunc
+    subtotal = 0.0
+    for order in orders:
+        menu_item = session.get(Menu, order.menu_id)
+        if menu_item:
+            subtotal += menu_item.price * order.quantity
+
+    tax_amount      = round(subtotal * TAX_RATE, 2)
+    total_amount    = round(subtotal, 2)
+    final_amount    = round(subtotal + tax_amount, 2)
+
+    # One bill per order (bills.order_id → orders.id is a 1:1 FK)
+    for order in orders:
+        menu_item  = session.get(Menu, order.menu_id)
+        item_price = (menu_item.price if menu_item else 0) * order.quantity
+        item_tax   = round(item_price * TAX_RATE, 2)
+
+        bill = Bills(
+            total_amount    = round(item_price, 2),
+            tax_amount      = item_tax,
+            discount_amount = None,
+            final_amount    = round(item_price + item_tax, 2),
+            payment_method  = payload.payment_method,
+            payment_status  = True,
+            order_id        = order.id,
+        )
+        session.add(bill)
+
     session.commit()
 
     return {
@@ -153,6 +183,7 @@ def process_payment(
         "table_no":       payload.table_no,
         "payment_method": payload.payment_method,
         "orders_closed":  len(orders),
+        "total_billed":   final_amount,
     }
 
 
