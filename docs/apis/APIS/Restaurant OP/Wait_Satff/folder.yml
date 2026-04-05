@@ -1,0 +1,7 @@
+info:
+  name: Wait_Satff
+  type: folder
+  seq: 5
+
+request:
+  auth: inherit

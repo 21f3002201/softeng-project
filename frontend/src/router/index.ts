@@ -8,6 +8,8 @@ import OrderTypeSelect from "../views/customer/OrderTypeSelect.vue"
 import CustomerMenu from "../views/customer/CustomerMenu.vue"
 import CartSummary from "../views/customer/CartSummary.vue"
 import OrderSuccess from "../components/customer/OrderSuccess.vue"
+import MyOrders from '../views/customer/MyOrders.vue'
+
 const routes = [
   {
     path: '/',
@@ -52,8 +54,15 @@ const routes = [
   {
     path: "/customer/order-success",
     component: OrderSuccess
-  }
+  },
+
+  {
+  path: '/customer/my-orders',
+  component: MyOrders
+}
+
 ]
+
 
 const router = createRouter({
   history: createWebHistory(),

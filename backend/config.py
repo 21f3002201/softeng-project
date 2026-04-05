@@ -1,14 +1,15 @@
+import os
 from dotenv import dotenv_values
 
-config = dotenv_values(".env")
+# Load from .env file
+_env_config = dotenv_values(".env")
 
-"""
-Config is
-ic| config: OrderedDict([('DATABASE_HOST', 'aws-1-ap-northeast-1.pooler.supabase.com'),
-                         ('DATABASE_PORT', '5432'),
-                         ('DATABASE', 'postgres'),
-                         ('DATABASE_USER', 'postgres.ezqeadgxlscjrmjgxgii'),
-                         ('DATABASE_PASSWORD', 'KxZfGR9sekXahj0z'),
-                         ('DATABASE_URL',
-                          'postgresql://postgres.ezqeadgxlscjrmjgxgii:KxZfGR9sekXahj0z@aws-1-ap-northeast-1.pooler.supabase.com:5432/postgres')])
-"""
+# Create a config dict that prioritizes environment variables over .env file
+config = {}
+for key in _env_config.keys():
+    config[key] = os.environ.get(key, _env_config[key])
+
+# Also ensure common test variables are included from environment
+for env_var in ["DATABASE_URL", "JWT_SECRET_KEY"]:
+    if env_var in os.environ and env_var not in config:
+        config[env_var] = os.environ[env_var]

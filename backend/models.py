@@ -1,10 +1,10 @@
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timezone
 from decimal import Decimal
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Literal, Optional
 from uuid import UUID, uuid4
 
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlmodel import Column, Field, SQLModel
+from sqlmodel import TIMESTAMP, Column, Enum, Field, Numeric, SQLModel
 
 
 class Roles(SQLModel, table=True):
@@ -61,10 +61,93 @@ class Staffs(SQLModel, table=True):
 
 
 class Menu(SQLModel, table=True):
-    id: Optional[int] = Field(default=None, primary_key=True)
+    id: Optional[UUID] = Field(default_factory=uuid4, primary_key=True)
+    restaurant_id: UUID = Field(foreign_key="restaurants.id")
     name: str
-    description: str
-    price: int
+    description: Optional[str] = None     
+    price: float                              
     is_available: bool
-    image_url: str
-    restaurant_id: int = Field(foreign_key="restaurants.id")
+    image_base64: str                        
+    updated_at: Optional[datetime] = None    
+    is_deleted: Optional[bool] = False       
+    raw_materials: Optional[dict] = Field(   
+        default=None, sa_column=Column(JSONB)
+    )
+
+
+class Orders(SQLModel, table=True):
+    id: Optional[UUID] = Field(default_factory=uuid4, primary_key=True)
+    order_group_id: Optional[UUID] = None   # ✅ new field
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    menu_id: UUID = Field(foreign_key="menu.id")
+    quantity: int
+    customer_ph_no: str
+    status: str = "pending"
+    table_no: Optional[int] = None
+    restaurant_id: UUID = Field(foreign_key="restaurants.id")
+
+
+
+from sqlmodel import SQLModel, Field, Relationship
+from sqlalchemy import Column, DateTime, Numeric, Boolean, Enum
+from typing import Optional
+from uuid import UUID, uuid4
+from datetime import datetime, timezone
+import enum
+
+
+# ✅ Enum for payment method
+class PaymentMethodEnum(str, enum.Enum):
+    cash = "cash"
+    card = "card"
+    upi = "upi"
+
+
+class Bills(SQLModel, table=True):
+    __tablename__ = "bills"
+
+    # ✅ Primary key
+    id: UUID = Field(default_factory=uuid4, primary_key=True, index=True)
+
+    # ✅ timestamps
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
+
+    updated_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
+
+    # ✅ amounts
+    total_amount: float = Field(
+        sa_column=Column(Numeric(10, 2), nullable=False)
+    )
+
+    tax_amount: float = Field(
+        sa_column=Column(Numeric(10, 2), nullable=False)
+    )
+
+    discount_amount: Optional[float] = Field(
+        default=0,
+        sa_column=Column(Numeric(10, 2), nullable=True)
+    )
+
+    final_amount: float = Field(
+        sa_column=Column(Numeric(10, 2), nullable=False)
+    )
+
+    # ✅ FIXED ENUM (this solves your original error)
+    payment_method: PaymentMethodEnum = Field(
+        sa_column=Column(Enum(PaymentMethodEnum), nullable=False)
+    )
+
+    # ✅ payment status
+    payment_status: bool = Field(
+        default=False,
+        sa_column=Column(Boolean, nullable=False)
+    )
+
+    # ✅ IMPORTANT: match your tests (NOT order_id)
+    order_group_id: UUID = Field(nullable=False, index=True)

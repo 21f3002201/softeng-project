@@ -1,212 +1,168 @@
 <template>
   <div class="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 text-gray-800">
     <main class="px-6 py-6 max-w-7xl mx-auto space-y-6">
+
+      <!-- Header -->
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 class="text-2xl font-semibold text-gray-900">Menu</h1>
           <p v-if="tableNumber" class="text-sm text-gray-600">Table: {{ tableNumber }}</p>
         </div>
+        
+        <div class="flex items-center gap-2">
+         <button
+      v-if="cart.orderGroupId.value"
+      type="button"
+      class="px-4 py-2 rounded-lg border border-indigo-600 text-indigo-600 text-sm font-medium hover:bg-indigo-50 transition"
+      @click="router.push(`/customer/my-orders?orderGroupId=${cart.orderGroupId.value}&restaurantId=${restaurantId}&table=${tableNumber ?? ''}`)"
+    >
+      My Order
+    </button>
 
         <button
           type="button"
           class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition"
-          @click="router.push('/customer/cart')"
+          @click="router.push(`/customer/cart?restaurantId=${restaurantId}&table=${tableNumber ?? ''}`)"
         >
           View Cart ({{ cart.count }})
         </button>
       </div>
+       </div>
 
-      <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div class="bg-white rounded-2xl border border-gray-200 lg:col-span-4 xl:col-span-3">
-          <div class="flex items-center justify-between px-5 py-4 border-b border-gray-200">
-            <h2 class="text-base font-semibold text-gray-900">Categories</h2>
-            <div class="text-xs text-gray-500">Browse</div>
+      
+
+      <!-- Loading -->
+      <div v-if="loading" class="flex justify-center items-center h-64">
+        <div class="animate-spin rounded-full h-10 w-10 border-4 border-indigo-400 border-t-transparent"></div>
+      </div>
+
+      <!-- Error -->
+      <div v-else-if="error" class="bg-red-50 text-red-600 px-4 py-3 rounded-xl text-sm">
+        {{ error }}
+      </div>
+
+      <!-- Menu -->
+      <section v-else class="bg-white rounded-2xl border border-gray-200">
+
+        <!-- Filters -->
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-5 py-4 border-b border-gray-200">
+          <div>
+            <h2 class="text-base font-semibold text-gray-900">Menu</h2>
+            <p class="text-sm text-gray-500">{{ filteredDishes.length }} item(s) available</p>
           </div>
 
-          <div class="p-4 space-y-3">
-            <div
-              v-for="cat in categories"
-              :key="cat.id"
-              class="rounded-xl border p-3 transition"
-              :class="
-                cat.id === selectedCategoryId
-                  ? 'border-indigo-200 bg-indigo-50/40'
-                  : 'border-gray-200 hover:bg-gray-50'
-              "
-            >
-              <button
-                type="button"
-                class="w-full flex items-center justify-between gap-3"
-                @click="selectedCategoryId = cat.id"
-              >
-                <span
-                  class="text-sm font-semibold"
-                  :class="cat.id === selectedCategoryId ? 'text-indigo-700' : 'text-gray-900'"
-                >
-                  {{ cat.name }}
-                </span>
-                <span
-                  class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
-                  :class="cat.id === selectedCategoryId ? 'bg-indigo-100 text-indigo-700' : 'bg-gray-100 text-gray-700'"
-                >
-                  {{ dishCount(cat.id) }}
-                </span>
-              </button>
-            </div>
-          </div>
+          <input
+            v-model="menuQuery"
+            type="search"
+            placeholder="Search dishes..."
+            class="w-full sm:w-56 px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200"
+          />
         </div>
 
-        <div class="bg-white rounded-2xl border border-gray-200 lg:col-span-8 xl:col-span-9">
-          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-5 py-4 border-b border-gray-200">
-            <div>
-              <h2 class="text-base font-semibold text-gray-900">Menu</h2>
-              <p class="text-sm text-gray-500">
-                Category: <span class="font-medium text-gray-700">{{ selectedCategoryName }}</span>
-                • {{ filteredDishes.length }} item(s)
-              </p>
-            </div>
+        <!-- Dishes Grid -->
+        <div class="p-5">
+          <div class="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
 
-            <div class="flex flex-wrap items-center gap-2">
-              <div class="inline-flex rounded-lg border border-gray-300 overflow-hidden">
-                <button
-                  type="button"
-                  class="px-3 py-2 text-sm"
-                  :class="vegFilter === 'all' ? 'bg-indigo-50 text-indigo-700' : 'bg-white text-gray-700 hover:bg-gray-50'"
-                  @click="vegFilter = 'all'"
-                >
-                  All
-                </button>
-                <button
-                  type="button"
-                  class="px-3 py-2 text-sm"
-                  :class="vegFilter === 'veg' ? 'bg-indigo-50 text-indigo-700' : 'bg-white text-gray-700 hover:bg-gray-50'"
-                  @click="vegFilter = 'veg'"
-                >
-                  Veg
-                </button>
-                <button
-                  type="button"
-                  class="px-3 py-2 text-sm"
-                  :class="vegFilter === 'nonveg' ? 'bg-indigo-50 text-indigo-700' : 'bg-white text-gray-700 hover:bg-gray-50'"
-                  @click="vegFilter = 'nonveg'"
-                >
-                  Non-Veg
-                </button>
+            <div
+              v-for="dish in filteredDishes"
+              :key="dish.id"
+              class="rounded-2xl border border-gray-200 bg-white overflow-hidden transition hover:border-indigo-200 hover:shadow-sm"
+            >
+              <!-- Image -->
+              <div class="h-36 bg-gray-100 overflow-hidden">
+                <img
+                  v-if="dish.image_base64"
+                  :src="`data:image/jpeg;base64,${dish.image_base64}`"
+                  :alt="dish.name"
+                  class="w-full h-full object-cover"
+                />
+                <div v-else class="w-full h-full flex items-center justify-center text-4xl text-gray-300">
+                  🍽️
+                </div>
               </div>
 
-              <input
-                v-model="menuQuery"
-                type="search"
-                placeholder="Search dishes..."
-                class="w-full sm:w-56 px-3 py-2 rounded-lg border border-gray-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200"
-              />
-            </div>
-          </div>
-
-          <div class="p-5">
-            <div class="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
-              <div
-                v-for="dish in filteredDishes"
-                :key="dish.id"
-                class="rounded-2xl border border-gray-200 bg-white p-4 text-left transition hover:bg-gray-50 hover:border-indigo-200"
-              >
-                <div class="flex items-start justify-between gap-3">
-                  <div class="min-w-0">
-                    <div class="text-sm font-semibold text-gray-900 truncate">{{ dish.name }}</div>
-                    <div class="mt-2 text-sm font-semibold text-gray-900">₹{{ dish.price }}</div>
-                  </div>
-
-                  <span
-                    class="shrink-0 inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium"
-                    :class="dish.isVeg ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'"
-                  >
-                    {{ dish.isVeg ? 'Veg' : 'Non-Veg' }}
-                  </span>
-                </div>
+              <!-- Info -->
+              <div class="p-4">
+                <div class="text-sm font-semibold text-gray-900 truncate">{{ dish.name }}</div>
+                <div class="text-xs text-gray-400 mt-1 line-clamp-2">{{ dish.description }}</div>
+                <div class="mt-2 text-sm font-semibold text-gray-900">₹{{ dish.price }}</div>
 
                 <button
                   type="button"
-                  class="mt-4 w-full px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition"
+                  class="mt-3 w-full px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition"
                   @click="cart.addItem({ id: dish.id, name: dish.name, price: dish.price })"
                 >
-                  Add to cart
+                  Add to Cart
                 </button>
               </div>
+            </div>
 
-              <div v-if="filteredDishes.length === 0" class="col-span-full text-center text-sm text-gray-500 py-10">
-                No dishes found.
-              </div>
+            <div v-if="filteredDishes.length === 0" class="col-span-full text-center text-sm text-gray-500 py-10">
+              No dishes found.
             </div>
           </div>
         </div>
       </section>
+
     </main>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue"
-import { useRoute, useRouter } from "vue-router"
-import { useCart } from "../../stores/cart"
-
-type VegFilter = "all" | "veg" | "nonveg"
-
-type Category = {
-  id: string
-  name: string
-}
+import { ref, computed, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useCart } from '../../stores/cart'
+import { getMenu } from '../../api/menu'
 
 type Dish = {
   id: string
   name: string
-  categoryId: string
-  isVeg: boolean
+  description: string
   price: number
+  image_base64: string
+  is_available: boolean
+  restaurant_id: string
 }
 
-const route = useRoute()
+const route  = useRoute()
 const router = useRouter()
-const cart = useCart()
+const cart   = useCart()
 
-const tableNumber = computed(() => route.query.table)
+// ── Route params ───────────────────────────────────────────────
+const restaurantId = computed(() => route.query.restaurantId as string)
+const tableNumber  = computed(() => route.query.table)                 
 
-const categories = ref<Category[]>([
-  { id: "starters", name: "Starters" },
-  { id: "main", name: "Main Course" },
-  { id: "tandoori", name: "Tandoori" },
-  { id: "bread", name: "Bread/Roti" },
-  { id: "mocktails", name: "Mock tails" },
-  { id: "desserts", name: "Deserts" },
-])
+// ── State ──────────────────────────────────────────────────────
+const dishes    = ref<Dish[]>([])
+const menuQuery = ref('')
+const loading   = ref(false)
+const error     = ref<string | null>(null)
 
-const dishes = ref<Dish[]>([
-  { id: "dish-001", name: "Paneer Tikka", categoryId: "starters", isVeg: true, price: 289 },
-  { id: "dish-002", name: "Chicken Tandoori", categoryId: "tandoori", isVeg: false, price: 399 },
-  { id: "dish-003", name: "Veg Biryani", categoryId: "main", isVeg: true, price: 319 },
-])
+// ── Fetch menu from API ────────────────────────────────────────
+const fetchMenu = async () => {
+  if (!restaurantId.value) {
+    error.value = 'Restaurant not found.'
+    return
+  }
+  loading.value = true
+  error.value   = null
+  try {
+    const response = await getMenu(restaurantId.value)
+    dishes.value   = response.data
+  } catch (err: any) {
+    error.value = err.response?.data?.detail || 'Failed to load menu. Please try again.'
+  } finally {
+    loading.value = false
+  }
+}
 
-const selectedCategoryId = ref<string>(categories.value[0]?.id ?? "starters")
-const vegFilter = ref<VegFilter>("all")
-const menuQuery = ref("")
-
-const selectedCategoryName = computed(() => {
-  return categories.value.find((c) => c.id === selectedCategoryId.value)?.name ?? "Menu"
-})
-
+// ── Search filter ──────────────────────────────────────────────
 const filteredDishes = computed(() => {
   const q = menuQuery.value.trim().toLowerCase()
-
-  return dishes.value
-    .filter((d) => d.categoryId === selectedCategoryId.value)
-    .filter((d) => {
-      if (vegFilter.value === "all") return true
-      if (vegFilter.value === "veg") return d.isVeg
-      return !d.isVeg
-    })
-    .filter((d) => (q ? d.name.toLowerCase().includes(q) : true))
+  return dishes.value.filter(d =>
+    q ? d.name.toLowerCase().includes(q) || d.description?.toLowerCase().includes(q) : true
+  )
 })
 
-function dishCount(categoryId: string) {
-  return dishes.value.filter((d) => d.categoryId === categoryId).length
-}
+onMounted(fetchMenu)
 </script>

@@ -1,0 +1,19 @@
+info:
+  name: Order Mark As Done
+  type: http
+  seq: 1
+
+http:
+  method: PATCH
+  url: http://localhost:8000/orders/a855eae2-7342-487b-9e31-c4c9e807f0d1/done?staff_id=6d4f91c5-a02b-46e5-9c76-69dcad04b562
+  params:
+    - name: staff_id
+      value: 6d4f91c5-a02b-46e5-9c76-69dcad04b562
+      type: query
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

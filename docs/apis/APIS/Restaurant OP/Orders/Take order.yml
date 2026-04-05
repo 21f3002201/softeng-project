@@ -1,0 +1,26 @@
+info:
+  name: Take order
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: http://localhost:8000/orders
+  body:
+    type: json
+    data: |-
+      {
+        "restaurant_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+        "customer_ph": "9876543210",
+        "orders": [
+          { "menu_id": "7803b57d-f4b5-479b-9393-ef57a8453bec", "quantity": 2 },
+          { "menu_id": "7db0e0ee-4771-401c-94fd-5b18e1eb661c", "quantity": 1 }
+        ]
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

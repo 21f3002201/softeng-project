@@ -1,0 +1,19 @@
+info:
+  name: Update order status
+  type: http
+  seq: 3
+
+http:
+  method: PATCH
+  url: http://localhost:8000/orders/574be5d4-bb6e-465c-9f0c-2d594173be40/done?staff_id=5e0575d9-30a8-4438-be80-bc6ec8e0f1f8
+  params:
+    - name: staff_id
+      value: 5e0575d9-30a8-4438-be80-bc6ec8e0f1f8
+      type: query
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

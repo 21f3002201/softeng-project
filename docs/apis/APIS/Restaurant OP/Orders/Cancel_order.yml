@@ -1,0 +1,19 @@
+info:
+  name: Cancel_order
+  type: http
+  seq: 2
+
+http:
+  method: PATCH
+  url: http://localhost:8000/orders/574be5d4-bb6e-465c-9f0c-2d594173be40/cancel?customer_ph=9876543210
+  params:
+    - name: customer_ph
+      value: "9876543210"
+      type: query
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
