@@ -15,8 +15,36 @@
         <!-- ── DASHBOARD ─────────────────────────────────────── -->
         <section v-if="activeSectionId === 'dashboard'" class="space-y-6">
           <SummaryCards :cards="summaryCards" />
-          <div class="bg-white rounded-2xl border border-gray-200 p-8 text-center text-gray-400">
-            More dashboard widgets coming soon.
+
+          <!-- Row 1: Daily Revenue line + Order Status doughnut -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-white rounded-2xl border border-gray-200 p-5">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-base font-semibold text-gray-900">Daily Revenue & Orders</h2>
+                <span class="text-xs text-gray-400">Last 30 days</span>
+              </div>
+              <div v-if="dashLoading" class="h-64 flex items-center justify-center text-gray-400">Loading…</div>
+              <div v-else-if="!dashStats?.daily?.length" class="h-64 flex items-center justify-center text-gray-400">No data yet</div>
+              <div v-else class="relative h-64 w-full"><canvas ref="lineChartRef"></canvas></div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-gray-200 p-5">
+              <h2 class="text-base font-semibold text-gray-900 mb-4">Order Status</h2>
+              <div v-if="dashLoading" class="h-64 flex items-center justify-center text-gray-400">Loading…</div>
+              <div v-else-if="!dashStats?.status_breakdown?.length" class="h-64 flex items-center justify-center text-gray-400">No orders yet</div>
+              <div v-else class="relative h-64 w-full flex items-center justify-center"><canvas ref="statusChartRef"></canvas></div>
+            </div>
+          </div>
+
+          <!-- Row 2: Top selling items bar chart -->
+          <div class="bg-white rounded-2xl border border-gray-200 p-5">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-base font-semibold text-gray-900">Top Selling Items</h2>
+              <span class="text-xs text-gray-400">Last 30 days · by quantity</span>
+            </div>
+            <div v-if="dashLoading" class="h-64 flex items-center justify-center text-gray-400">Loading…</div>
+            <div v-else-if="!dashStats?.top_items?.length" class="h-64 flex items-center justify-center text-gray-400">No sales data yet</div>
+            <div v-else class="relative h-64 w-full"><canvas ref="topItemsChartRef"></canvas></div>
           </div>
         </section>
 
@@ -56,22 +84,8 @@
                 >
                   + Add Dish
                 </button>
-                <button
-                  @click="reindexSemanticMenu"
-                  :disabled="semanticReindexing"
-                  class="px-4 py-2 rounded-lg border border-indigo-200 text-indigo-700 text-sm font-medium hover:bg-indigo-50 transition disabled:opacity-60"
-                >
-                  {{ semanticReindexing ? 'Reindexing…' : 'Reindex Semantic' }}
-                </button>
               </div>
             </div>
-            <p
-              v-if="semanticMessage"
-              class="px-5 py-2 text-xs"
-              :class="semanticError ? 'text-red-600' : 'text-emerald-600'"
-            >
-              {{ semanticMessage }}
-            </p>
 
             <!-- Loading -->
             <div v-if="menuLoading" class="p-10 text-center text-gray-400">Loading menu…</div>
@@ -142,7 +156,283 @@
           </div>
         </section>
 
-        <!-- ── OTHER SECTIONS ─────────────────────────────────── -->
+        <!-- ── INVENTORY ──────────────────────────────────────── -->
+        <section v-else-if="activeSectionId === 'inventory'" class="space-y-6">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-white rounded-2xl border border-gray-200 p-4">
+              <p class="text-xs text-gray-500">Total Items</p>
+              <p class="text-2xl font-semibold text-gray-900 mt-1">{{ inventoryItems.length }}</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-gray-200 p-4">
+              <p class="text-xs text-gray-500">Low Stock</p>
+              <p class="text-2xl font-semibold text-amber-600 mt-1">{{ lowStockCount }}</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-gray-200 p-4">
+              <p class="text-xs text-gray-500">Total Quantity</p>
+              <p class="text-2xl font-semibold text-emerald-600 mt-1">{{ totalInventoryQuantity }}</p>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-gray-200 p-5">
+            <h2 class="text-base font-semibold text-gray-900 mb-4">{{ editingInventoryId ? 'Edit Inventory Item' : 'Add Inventory Item' }}</h2>
+            <form class="grid grid-cols-1 md:grid-cols-5 gap-3" @submit.prevent="saveInventoryItem">
+              <input v-model="inventoryForm.item_name" type="text" placeholder="Item Name" class="px-3 py-2 rounded-lg border border-gray-300 text-sm" required />
+              <input v-model.number="inventoryForm.quantity" type="number" min="0" placeholder="Quantity" class="px-3 py-2 rounded-lg border border-gray-300 text-sm" required />
+              <select v-model="inventoryForm.unit" class="px-3 py-2 rounded-lg border border-gray-300 text-sm bg-white" required>
+                <option disabled value="">Unit</option>
+                <option value="kg">kg</option>
+                <option value="liter">liter</option>
+                <option value="piece">piece</option>
+              </select>
+              <input v-model.number="inventoryForm.reorder_level" type="number" min="0" placeholder="Reorder Level" class="px-3 py-2 rounded-lg border border-gray-300 text-sm" />
+              <div class="md:col-span-1 flex items-center gap-2">
+                <button :disabled="inventorySaving" class="w-full px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-60">
+                  {{ inventorySaving ? 'Saving…' : (editingInventoryId ? 'Save' : 'Add') }}
+                </button>
+              </div>
+              <div class="md:col-span-5 flex items-center gap-3">
+                <button v-if="editingInventoryId" type="button" @click="cancelInventoryEdit" class="px-4 py-2 rounded-lg bg-gray-100 text-gray-700 text-sm font-medium hover:bg-gray-200">
+                  Cancel
+                </button>
+                <span v-if="inventoryError" class="text-sm text-red-600">{{ inventoryError }}</span>
+              </div>
+            </form>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-gray-200">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-gray-200">
+              <div>
+                <h2 class="text-base font-semibold text-gray-900">Inventory Items</h2>
+                <p class="text-sm text-gray-500">Track stock levels and reorder points</p>
+              </div>
+              <button @click="loadInventory" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium">Refresh</button>
+            </div>
+            <div v-if="inventoryLoading" class="p-8 text-center text-gray-400">Loading inventory…</div>
+            <div v-else class="overflow-x-auto">
+              <table class="min-w-full text-sm">
+                <thead class="bg-gray-50 text-gray-600">
+                  <tr>
+                    <th class="text-left font-medium px-5 py-3">Item</th>
+                    <th class="text-right font-medium px-5 py-3">Quantity</th>
+                    <th class="text-left font-medium px-5 py-3">Unit</th>
+                    <th class="text-right font-medium px-5 py-3">Reorder</th>
+                    <th class="text-left font-medium px-5 py-3">Stock Status</th>
+                    <th class="text-left font-medium px-5 py-3">Updated</th>
+                    <th class="text-right font-medium px-5 py-3">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="item in inventoryItems" :key="item.id" class="border-t border-gray-100 hover:bg-gray-50">
+                    <td class="px-5 py-3 font-medium text-gray-900">{{ item.item_name }}</td>
+                    <td class="px-5 py-3 text-right text-gray-700">{{ item.quantity }}</td>
+                    <td class="px-5 py-3 text-gray-700">{{ item.unit }}</td>
+                    <td class="px-5 py-3 text-right text-gray-700">{{ item.reorder_level ?? '—' }}</td>
+                    <td class="px-5 py-3">
+                      <span class="inline-flex px-2.5 py-1 rounded-full text-xs font-medium"
+                        :class="isLowStock(item) ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-green-50 text-green-700 border border-green-200'">
+                        {{ isLowStock(item) ? 'Low Stock' : 'In Stock' }}
+                      </span>
+                    </td>
+                    <td class="px-5 py-3 text-gray-500 text-xs">{{ item.last_updated ? formatDate(item.last_updated) : '—' }}</td>
+                    <td class="px-5 py-3 text-right">
+                      <div class="inline-flex gap-2">
+                        <button @click="beginInventoryEdit(item)" class="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:bg-gray-50">
+                          Edit
+                        </button>
+                        <button @click="deleteInventoryItem(item)" :disabled="inventoryActionLoadingId === item.id" class="px-3 py-1.5 rounded-lg bg-red-50 text-red-700 border border-red-200 text-xs font-medium hover:bg-red-100 disabled:opacity-60">
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr v-if="inventoryItems.length === 0"><td colspan="7" class="px-5 py-8 text-center text-gray-400">No inventory items yet</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── STAFF & SHIFTS ─────────────────────────────────── -->
+        <section v-else-if="activeSectionId === 'staff'" class="space-y-6">
+          <div class="bg-white rounded-2xl border border-gray-200 p-5">
+            <h2 class="text-base font-semibold text-gray-900 mb-4">{{ editingStaffId ? 'Edit Staff' : 'Create Staff' }}</h2>
+            <form class="grid grid-cols-1 md:grid-cols-5 gap-3" @submit.prevent="saveStaff">
+              <input v-model="staffForm.name" type="text" placeholder="Name" class="px-3 py-2 rounded-lg border border-gray-300 text-sm" required />
+              <input v-model="staffForm.email" type="email" placeholder="Email" class="px-3 py-2 rounded-lg border border-gray-300 text-sm" required />
+              <input v-model="staffForm.ph_no" type="text" placeholder="Phone" class="px-3 py-2 rounded-lg border border-gray-300 text-sm" required />
+              <input v-model="staffForm.password" type="password" :placeholder="editingStaffId ? 'New Password (optional)' : 'Password'" class="px-3 py-2 rounded-lg border border-gray-300 text-sm" :required="!editingStaffId" />
+              <select v-model="staffForm.role_name" class="px-3 py-2 rounded-lg border border-gray-300 text-sm" required>
+                <option disabled value="">Role</option>
+                <option v-for="role in staffRoles" :key="role" :value="role">{{ role }}</option>
+              </select>
+              <div class="md:col-span-5 flex items-center gap-3">
+                <button :disabled="creatingStaff" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-60">
+                  {{ creatingStaff ? (editingStaffId ? 'Saving…' : 'Creating…') : (editingStaffId ? 'Save Changes' : 'Create Staff') }}
+                </button>
+                <button v-if="editingStaffId" type="button" @click="cancelStaffEdit" class="px-4 py-2 rounded-lg bg-gray-100 text-gray-700 text-sm font-medium hover:bg-gray-200">
+                  Cancel
+                </button>
+                <span v-if="staffError" class="text-sm text-red-600">{{ staffError }}</span>
+              </div>
+            </form>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-gray-200">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-gray-200">
+              <div>
+                <h2 class="text-base font-semibold text-gray-900">Staff List</h2>
+                <p class="text-sm text-gray-500">Current team in this restaurant</p>
+              </div>
+              <button @click="loadStaff" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium">Refresh</button>
+            </div>
+            <div v-if="staffLoading" class="p-8 text-center text-gray-400">Loading staff…</div>
+            <div v-else class="overflow-x-auto">
+              <table class="min-w-full text-sm">
+                <thead class="bg-gray-50 text-gray-600">
+                  <tr>
+                    <th class="text-left font-medium px-5 py-3">Name</th>
+                    <th class="text-left font-medium px-5 py-3">Email</th>
+                    <th class="text-left font-medium px-5 py-3">Phone</th>
+                    <th class="text-left font-medium px-5 py-3">Role</th>
+                    <th class="text-left font-medium px-5 py-3">Status</th>
+                    <th class="text-right font-medium px-5 py-3">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="staff in staffMembers" :key="staff.id" class="border-t border-gray-100 hover:bg-gray-50">
+                    <td class="px-5 py-3 font-medium text-gray-900">{{ staff.name }}</td>
+                    <td class="px-5 py-3 text-gray-600">{{ staff.email }}</td>
+                    <td class="px-5 py-3 text-gray-600">{{ staff.ph_no }}</td>
+                    <td class="px-5 py-3 text-gray-700">{{ staff.role }}</td>
+                    <td class="px-5 py-3">
+                      <span class="inline-flex px-2.5 py-1 rounded-full text-xs font-medium"
+                        :class="staff.blocked ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-green-50 text-green-700 border border-green-200'">
+                        {{ staff.blocked ? 'Blocked' : 'Active' }}
+                      </span>
+                    </td>
+                    <td class="px-5 py-3 text-right">
+                      <div class="inline-flex flex-wrap justify-end gap-2">
+                        <button @click="beginEditStaff(staff)" class="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:bg-gray-50">
+                          Edit
+                        </button>
+                        <button
+                          @click="staff.blocked ? unblockStaff(staff) : blockStaff(staff)"
+                          :disabled="staffActionLoadingId === staff.id"
+                          class="px-3 py-1.5 rounded-lg text-xs font-medium border disabled:opacity-60"
+                          :class="staff.blocked ? 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100' : 'bg-yellow-50 text-yellow-700 border-yellow-200 hover:bg-yellow-100'"
+                        >
+                          {{ staffActionLoadingId === staff.id ? 'Working…' : (staff.blocked ? 'Unblock' : 'Block') }}
+                        </button>
+                        <button
+                          @click="deleteStaff(staff)"
+                          :disabled="staffActionLoadingId === staff.id"
+                          class="px-3 py-1.5 rounded-lg bg-red-50 text-red-700 border border-red-200 text-xs font-medium hover:bg-red-100 disabled:opacity-60"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr v-if="staffMembers.length === 0"><td colspan="6" class="px-5 py-8 text-center text-gray-400">No staff found</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── TABLES & ORDERS ───────────────────────────────────── -->
+        <section v-else-if="activeSectionId === 'tables'" class="space-y-6">
+          <ManagerTableView :restaurant-id="restaurantId" />
+          <div class="bg-white rounded-2xl border border-gray-200">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-gray-200">
+              <div><h2 class="text-base font-semibold text-gray-900">Past Orders</h2><p class="text-sm text-gray-500">Latest 50 orders</p></div>
+              <button @click="loadPastOrders" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium">Refresh</button>
+            </div>
+            <div v-if="ordersLoading" class="p-8 text-center text-gray-400">Loading…</div>
+            <div v-else class="overflow-x-auto">
+              <table class="min-w-full text-sm">
+                <thead class="bg-gray-50 text-gray-600">
+                  <tr>
+                    <th class="text-left font-medium px-5 py-3">Item</th>
+                    <th class="text-center font-medium px-5 py-3">Qty</th>
+                    <th class="text-right font-medium px-5 py-3">Amount</th>
+                    <th class="text-left font-medium px-5 py-3">Table</th>
+                    <th class="text-left font-medium px-5 py-3">Phone</th>
+                    <th class="text-left font-medium px-5 py-3">Status</th>
+                    <th class="text-left font-medium px-5 py-3">Time</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="order in pastOrders" :key="order.id" class="border-t border-gray-100 hover:bg-gray-50">
+                    <td class="px-5 py-3 font-medium text-gray-900">{{ order.menu_name }}</td>
+                    <td class="px-5 py-3 text-center text-gray-600">{{ order.quantity }}</td>
+                    <td class="px-5 py-3 text-right font-medium text-gray-900">{{ order.amount.toFixed(2) }}</td>
+                    <td class="px-5 py-3 text-gray-600">{{ order.table_no ? `T${order.table_no}` : 'Takeaway' }}</td>
+                    <td class="px-5 py-3 text-gray-600">{{ order.customer_ph_no }}</td>
+                    <td class="px-5 py-3"><span class="inline-flex px-2.5 py-1 rounded-full text-xs font-medium" :class="orderStatusClass(order.status)">{{ order.status }}</span></td>
+                    <td class="px-5 py-3 text-gray-500 text-xs">{{ formatDate(order.created_at) }}</td>
+                  </tr>
+                  <tr v-if="pastOrders.length === 0"><td colspan="7" class="px-5 py-8 text-center text-gray-400">No orders yet</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── KITCHEN DISPLAY ───────────────────────────────────── -->
+        <section v-else-if="activeSectionId === 'kitchen'" class="space-y-0 -mx-6 -my-6">
+          <ManagerKitchenView :restaurant-id="restaurantId" />
+        </section>
+
+        <!-- ── BILLING ────────────────────────────────────────────── -->
+        <section v-else-if="activeSectionId === 'billing'" class="space-y-6">
+          <ManagerCashierView :restaurant-id="restaurantId" />
+          <div class="bg-white rounded-2xl border border-gray-200">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-gray-200">
+              <div><h2 class="text-base font-semibold text-gray-900">Bills History</h2><p class="text-sm text-gray-500">Latest 50 bills</p></div>
+              <button @click="loadBills" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium">Refresh</button>
+            </div>
+            <div v-if="billsLoading" class="p-8 text-center text-gray-400">Loading…</div>
+            <div v-else class="overflow-x-auto">
+              <table class="min-w-full text-sm">
+                <thead class="bg-gray-50 text-gray-600">
+                  <tr>
+                    <th class="text-left font-medium px-5 py-3">Bill ID</th>
+                    <th class="text-left font-medium px-5 py-3">Table</th>
+                    <th class="text-left font-medium px-5 py-3">Phone</th>
+                    <th class="text-right font-medium px-5 py-3">Total</th>
+                    <th class="text-right font-medium px-5 py-3">Tax</th>
+                    <th class="text-right font-medium px-5 py-3">Final</th>
+                    <th class="text-left font-medium px-5 py-3">Payment</th>
+                    <th class="text-left font-medium px-5 py-3">Status</th>
+                    <th class="text-left font-medium px-5 py-3">Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="bill in bills" :key="bill.id" class="border-t border-gray-100 hover:bg-gray-50">
+                    <td class="px-5 py-3 font-mono text-xs text-gray-500">{{ bill.id.slice(0,8).toUpperCase() }}</td>
+                    <td class="px-5 py-3 text-gray-700">{{ bill.table_no ? `T${bill.table_no}` : 'Takeaway' }}</td>
+                    <td class="px-5 py-3 text-gray-600">{{ bill.customer_ph_no }}</td>
+                    <td class="px-5 py-3 text-right text-gray-700">{{ bill.total_amount.toFixed(2) }}</td>
+                    <td class="px-5 py-3 text-right text-gray-500">{{ bill.tax_amount.toFixed(2) }}</td>
+                    <td class="px-5 py-3 text-right font-semibold text-gray-900">{{ bill.final_amount.toFixed(2) }}</td>
+                    <td class="px-5 py-3 text-gray-600 capitalize">{{ bill.payment_method }}</td>
+                    <td class="px-5 py-3">
+                      <span class="inline-flex px-2.5 py-1 rounded-full text-xs font-medium"
+                        :class="bill.payment_status ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-yellow-50 text-yellow-700 border border-yellow-200'">
+                        {{ bill.payment_status ? 'Paid' : 'Pending' }}
+                      </span>
+                    </td>
+                    <td class="px-5 py-3 text-gray-500 text-xs">{{ formatDate(bill.created_at) }}</td>
+                  </tr>
+                  <tr v-if="bills.length === 0"><td colspan="9" class="px-5 py-8 text-center text-gray-400">No bills yet</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── FALLBACK ──────────────────────────────────────────── -->
         <section v-else class="bg-white rounded-2xl border border-gray-200 p-8 text-center text-gray-400">
           Coming soon.
         </section>
@@ -309,10 +599,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, reactive } from 'vue'
+import { ref, computed, onMounted, reactive, watch, nextTick } from 'vue'
+import { Chart, registerables } from 'chart.js'
+Chart.register(...registerables)
 import AdminSidebar from '../../components/admin/AdminSidebar.vue'
 import AdminTopbar from '../../components/admin/AdminTopbar.vue'
 import SummaryCards from '../../components/admin/SummaryCards.vue'
+import ManagerTableView from '../../components/manager/ManagerTableView.vue'
+import ManagerKitchenView from '../../components/manager/ManagerKitchenView.vue'
+import ManagerCashierView from '../../components/manager/ManagerCashierView.vue'
 import { api } from '../../composables/useApi'
 
 // ── Sidebar ───────────────────────────────────────────────────────────────────
@@ -323,13 +618,11 @@ const sections = [
   { id: 'staff',     label: 'Staff & Shifts' },
   { id: 'tables',    label: 'Tables & Orders' },
   { id: 'kitchen',   label: 'Kitchen Display' },
-  { id: 'cashier',   label: 'Billing' },
+  { id: 'billing',   label: 'Billing' },
 ]
 const activeSectionId = ref('dashboard')
 
 // ── Restaurant context ────────────────────────────────────────────────────────
-// restaurant_id is a UUID stored in localStorage after login
-// Your login endpoint should return it; store it alongside role.
 const restaurantId = ref<string>(localStorage.getItem('restaurant_id') ?? '')
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -347,8 +640,25 @@ type MenuItem = {
   raw_materials: RawMaterial[] | null
 }
 
-type ReindexResponse = {
-  indexed_count: number
+type InventoryItem = {
+  id: string
+  restaurant_id: string
+  item_name: string
+  quantity: number
+  unit: string
+  reorder_level: number | null
+  last_updated: string | null
+}
+
+type StaffMember = {
+  id: string
+  name: string
+  email: string
+  ph_no: string
+  blocked: boolean
+  status: string | null
+  role: string
+  restaurant_id: string | null
 }
 
 // ── Menu state ────────────────────────────────────────────────────────────────
@@ -356,9 +666,142 @@ const menuItems   = ref<MenuItem[]>([])
 const menuLoading = ref(false)
 const menuQuery   = ref('')
 const showUnavailable = ref(true)
-const semanticReindexing = ref(false)
-const semanticMessage = ref('')
-const semanticError = ref(false)
+
+const inventoryItems = ref<InventoryItem[]>([])
+const inventoryLoading = ref(false)
+const inventorySaving = ref(false)
+const inventoryError = ref('')
+const editingInventoryId = ref<string | null>(null)
+const inventoryActionLoadingId = ref('')
+const inventoryForm = reactive({
+  item_name: '',
+  quantity: 0,
+  unit: '',
+  reorder_level: null as number | null,
+})
+
+function normalizeInventoryUnit(value: string) {
+  const unit = value.trim().toLowerCase()
+  if (unit === 'ltr' || unit === 'l' || unit === 'litre') return 'liter'
+  if (unit === 'pcs' || unit === 'pc' || unit === 'pieces') return 'piece'
+  return unit
+}
+
+const totalInventoryQuantity = computed(() =>
+  inventoryItems.value.reduce((sum, item) => sum + Number(item.quantity || 0), 0)
+)
+
+function isLowStock(item: InventoryItem) {
+  return item.reorder_level !== null && item.quantity <= item.reorder_level
+}
+
+const lowStockCount = computed(() => inventoryItems.value.filter((item) => isLowStock(item)).length)
+
+function resetInventoryForm() {
+  editingInventoryId.value = null
+  Object.assign(inventoryForm, {
+    item_name: '',
+    quantity: 0,
+    unit: '',
+    reorder_level: null,
+  })
+}
+
+function cancelInventoryEdit() {
+  inventoryError.value = ''
+  resetInventoryForm()
+}
+
+function beginInventoryEdit(item: InventoryItem) {
+  editingInventoryId.value = item.id
+  inventoryError.value = ''
+  Object.assign(inventoryForm, {
+    item_name: item.item_name,
+    quantity: item.quantity,
+    unit: item.unit,
+    reorder_level: item.reorder_level,
+  })
+}
+
+async function loadInventory() {
+  if (!restaurantId.value) return
+  inventoryLoading.value = true
+  inventoryError.value = ''
+  try {
+    const { data } = await api.get<InventoryItem[]>('/manager/inventory', {
+      params: { restaurant_id: restaurantId.value },
+    })
+    inventoryItems.value = data
+  } catch (e: unknown) {
+    const err = e as { response?: { data?: { detail?: string } } }
+    inventoryError.value = err?.response?.data?.detail ?? 'Failed to load inventory.'
+  } finally {
+    inventoryLoading.value = false
+  }
+}
+
+async function saveInventoryItem() {
+  if (!restaurantId.value) {
+    inventoryError.value = 'Restaurant ID missing.'
+    return
+  }
+  const normalizedUnit = normalizeInventoryUnit(inventoryForm.unit)
+  if (!inventoryForm.item_name.trim() || !normalizedUnit) {
+    inventoryError.value = 'Item name and unit are required.'
+    return
+  }
+  if (inventoryForm.quantity < 0) {
+    inventoryError.value = 'Quantity cannot be negative.'
+    return
+  }
+  if (inventoryForm.reorder_level !== null && inventoryForm.reorder_level < 0) {
+    inventoryError.value = 'Reorder level cannot be negative.'
+    return
+  }
+
+  inventorySaving.value = true
+  inventoryError.value = ''
+  const payload = {
+    item_name: inventoryForm.item_name.trim(),
+    quantity: Number(inventoryForm.quantity),
+    unit: normalizedUnit,
+    reorder_level: inventoryForm.reorder_level,
+  }
+
+  try {
+    if (editingInventoryId.value) {
+      await api.put(`/manager/inventory/${editingInventoryId.value}`, payload)
+    } else {
+      await api.post('/manager/inventory', {
+        restaurant_id: restaurantId.value,
+        ...payload,
+      })
+    }
+    resetInventoryForm()
+    await loadInventory()
+  } catch (e: unknown) {
+    const err = e as { response?: { data?: { detail?: string } } }
+    inventoryError.value = err?.response?.data?.detail ?? (editingInventoryId.value ? 'Failed to update inventory item.' : 'Failed to create inventory item.')
+  } finally {
+    inventorySaving.value = false
+  }
+}
+
+async function deleteInventoryItem(item: InventoryItem) {
+  if (!confirm(`Delete inventory item ${item.item_name}?`)) return
+  inventoryActionLoadingId.value = item.id
+  try {
+    await api.delete(`/manager/inventory/${item.id}`)
+    inventoryItems.value = inventoryItems.value.filter((x) => x.id !== item.id)
+    if (editingInventoryId.value === item.id) {
+      resetInventoryForm()
+    }
+  } catch {
+    inventoryError.value = 'Failed to delete inventory item.'
+  } finally {
+    inventoryActionLoadingId.value = ''
+  }
+}
 
 type VegFilterVal = 'all' | 'veg' | 'nonveg'
 const vegFilter = ref<VegFilterVal>('all')
@@ -379,15 +822,165 @@ const filteredItems = computed(() => {
 })
 
 const summaryCards = computed(() => [
-  { label: 'Total Items',   value: String(menuItems.value.length),                      helper: 'In menu' },
-  { label: 'Available',     value: String(menuItems.value.filter((i) => i.is_available).length),  helper: 'Visible to customers' },
-  { label: 'Unavailable',   value: String(menuItems.value.filter((i) => !i.is_available).length), helper: 'Hidden from customers' },
-  { label: 'Avg Price',     value: menuItems.value.length
-      ? '₹' + (menuItems.value.reduce((s, i) => s + i.price, 0) / menuItems.value.length).toFixed(0)
-      : '₹0',
-    helper: 'Across all items'
-  },
+  { label: 'Total Revenue', value: dashStats.value ? '₹' + dashStats.value.total_revenue.toLocaleString('en-IN') : '₹0', helper: 'Last 30 days' },
+  { label: 'Total Orders',  value: dashStats.value ? String(dashStats.value.total_orders) : '0', helper: 'Last 30 days' },
+  { label: 'Menu Items',    value: String(menuItems.value.length), helper: 'Active dishes' },
+  { label: 'Avg Price',     value: menuItems.value.length ? '₹' + (menuItems.value.reduce((s, i) => s + i.price, 0) / menuItems.value.length).toFixed(0) : '₹0', helper: 'Across all items' },
 ])
+
+// ── Staff state ───────────────────────────────────────────────────────────────
+const staffMembers = ref<StaffMember[]>([])
+const staffLoading = ref(false)
+const creatingStaff = ref(false)
+const editingStaffId = ref<string | null>(null)
+const staffActionLoadingId = ref('')
+const staffError = ref('')
+const staffRoles = ref<string[]>(['manager', 'wait_staff', 'kitchen_staff', 'biller', 'cashier'])
+const staffForm = reactive({
+  name: '',
+  email: '',
+  ph_no: '',
+  password: '',
+  role_name: 'wait_staff',
+})
+
+function resetStaffForm() {
+  editingStaffId.value = null
+  Object.assign(staffForm, { name: '', email: '', ph_no: '', password: '', role_name: 'wait_staff' })
+}
+
+function cancelStaffEdit() {
+  staffError.value = ''
+  resetStaffForm()
+}
+
+async function loadStaffRoles() {
+  try {
+    const { data } = await api.get<Array<{ id: string; name: string }>>('/manager/roles')
+    if (data?.length) staffRoles.value = data.map((r) => r.name)
+  } catch {
+    // Keep default roles for resiliency if endpoint is unavailable.
+  }
+}
+
+async function loadStaff() {
+  if (!restaurantId.value) return
+  staffLoading.value = true
+  staffError.value = ''
+  try {
+    const { data } = await api.get<StaffMember[]>('/manager/staff', {
+      params: { restaurant_id: restaurantId.value },
+    })
+    staffMembers.value = data
+  } catch (e: unknown) {
+    const err = e as { response?: { data?: { detail?: string } } }
+    staffError.value = err?.response?.data?.detail ?? 'Failed to load staff.'
+  } finally {
+    staffLoading.value = false
+  }
+}
+
+function beginEditStaff(staff: StaffMember) {
+  editingStaffId.value = staff.id
+  staffError.value = ''
+  Object.assign(staffForm, {
+    name: staff.name,
+    email: staff.email,
+    ph_no: staff.ph_no,
+    password: '',
+    role_name: staff.role,
+  })
+}
+
+async function saveStaff() {
+  if (!restaurantId.value) {
+    staffError.value = 'Restaurant ID missing.'
+    return
+  }
+  if (!staffForm.name.trim() || !staffForm.email.trim() || !staffForm.ph_no.trim() || !staffForm.role_name) {
+    staffError.value = 'Please fill all required staff fields.'
+    return
+  }
+  if (!editingStaffId.value && !staffForm.password) {
+    staffError.value = 'Password is required for new staff.'
+    return
+  }
+  staffError.value = ''
+  creatingStaff.value = true
+  try {
+    const payload: Record<string, string> = {
+      name: staffForm.name.trim(),
+      email: staffForm.email.trim(),
+      ph_no: staffForm.ph_no.trim(),
+      role_name: staffForm.role_name,
+    }
+    if (editingStaffId.value) {
+      if (staffForm.password.trim()) payload.password = staffForm.password
+      await api.put(`/manager/staff/${editingStaffId.value}`, payload)
+    } else {
+      await api.post('/manager/staff', {
+        restaurant_id: restaurantId.value,
+        ...payload,
+        password: staffForm.password,
+      })
+    }
+    resetStaffForm()
+    await loadStaff()
+  } catch (e: unknown) {
+    const err = e as { response?: { data?: { detail?: string } } }
+    staffError.value = err?.response?.data?.detail ?? (editingStaffId.value ? 'Failed to update staff.' : 'Failed to create staff.')
+  } finally {
+    creatingStaff.value = false
+  }
+}
+
+async function blockStaff(staff: StaffMember) {
+  staffActionLoadingId.value = staff.id
+  try {
+    const { data } = await api.patch<{ id: string; blocked: boolean; status: string }>(`/manager/staff/${staff.id}/block`)
+    const target = staffMembers.value.find((item) => item.id === staff.id)
+    if (target) {
+      target.blocked = data.blocked
+      target.status = data.status
+    }
+  } catch {
+    staffError.value = 'Failed to block staff.'
+  } finally {
+    staffActionLoadingId.value = ''
+  }
+}
+
+async function unblockStaff(staff: StaffMember) {
+  staffActionLoadingId.value = staff.id
+  try {
+    const { data } = await api.patch<{ id: string; blocked: boolean; status: string }>(`/manager/staff/${staff.id}/unblock`)
+    const target = staffMembers.value.find((item) => item.id === staff.id)
+    if (target) {
+      target.blocked = data.blocked
+      target.status = data.status
+    }
+  } catch {
+    staffError.value = 'Failed to unblock staff.'
+  } finally {
+    staffActionLoadingId.value = ''
+  }
+}
+
+async function deleteStaff(staff: StaffMember) {
+  if (!confirm(`Delete ${staff.name}? This will hide the staff member from the list.`)) return
+  staffActionLoadingId.value = staff.id
+  try {
+    await api.delete(`/manager/staff/${staff.id}`)
+    staffMembers.value = staffMembers.value.filter((item) => item.id !== staff.id)
+    if (editingStaffId.value === staff.id) {
+      resetStaffForm()
+    }
+  } catch {
+    staffError.value = 'Failed to delete staff.'
+  } finally {
+    staffActionLoadingId.value = ''
+  }
+}
 
 async function loadMenu() {
   if (!restaurantId.value) return
@@ -402,31 +995,6 @@ async function loadMenu() {
     menuItems.value = data
   } finally {
     menuLoading.value = false
-  }
-}
-
-async function reindexSemanticMenu() {
-  if (!restaurantId.value) {
-    semanticError.value = true
-    semanticMessage.value = 'Restaurant ID missing. Please log in again.'
-    return
-  }
-
-  semanticReindexing.value = true
-  semanticError.value = false
-  semanticMessage.value = ''
-
-  try {
-    const { data } = await api.post<ReindexResponse>('/ai/semantic/reindex-menu', null, {
-      params: { restaurant_id: restaurantId.value },
-    })
-    semanticMessage.value = `Semantic index updated for ${data.indexed_count} dish(es).`
-  } catch (e: unknown) {
-    const err = e as { response?: { data?: { detail?: string } } }
-    semanticError.value = true
-    semanticMessage.value = err?.response?.data?.detail ?? 'Semantic reindex failed. Check AI health endpoint.'
-  } finally {
-    semanticReindexing.value = false
   }
 }
 
@@ -469,6 +1037,35 @@ function openNewItem() {
   isModalOpen.value = true
 }
 
+// raw_materials from DB can be:
+//   null
+//   [] (empty array)
+//   [{name, quantity}, ...]  (correct format)
+//   {"ingredients": ["flour", "butter"]}  (legacy dict format)
+//   {"ingredients": [{name, quantity}]}   (legacy dict with objects)
+function normaliseRawMaterials(raw: unknown): RawMaterial[] {
+  if (!raw) return []
+  // Already a proper array of objects
+  if (Array.isArray(raw)) {
+    return raw.map((r) => {
+      if (typeof r === 'string') return { name: r, quantity: '' }
+      return { name: String(r?.name ?? ''), quantity: String(r?.quantity ?? '') }
+    })
+  }
+  // Dict format: { ingredients: [...] }
+  if (typeof raw === 'object') {
+    const dict = raw as Record<string, unknown>
+    const list = dict.ingredients ?? dict.items ?? dict.raw_materials ?? Object.values(dict)[0]
+    if (Array.isArray(list)) {
+      return list.map((r) => {
+        if (typeof r === 'string') return { name: r, quantity: '' }
+        return { name: String((r as Record<string, unknown>)?.name ?? ''), quantity: String((r as Record<string, unknown>)?.quantity ?? '') }
+      })
+    }
+  }
+  return []
+}
+
 function openEditItem(item: MenuItem) {
   Object.assign(draft, {
     id: item.id,
@@ -477,7 +1074,7 @@ function openEditItem(item: MenuItem) {
     price: item.price,
     is_available: item.is_available,
     image_base64: item.image_base64 ?? '',
-    raw_materials: (item.raw_materials ?? []).map((r) => ({ ...r })),
+    raw_materials: normaliseRawMaterials(item.raw_materials),
   })
   modalError.value = ''
   isModalOpen.value = true
@@ -548,5 +1145,222 @@ async function confirmDelete() {
   }
 }
 
-onMounted(loadMenu)
+// ── Dashboard charts ─────────────────────────────────────────────────────────
+type DashStats = {
+  total_revenue: number; total_orders: number
+  daily: { date: string; orders: number; revenue: number }[]
+  top_items: { name: string; qty_sold: number; revenue: number }[]
+  status_breakdown: { status: string; count: number }[]
+}
+const dashStats   = ref<DashStats | null>(null)
+const dashLoading = ref(false)
+
+const lineChartRef     = ref<HTMLCanvasElement | null>(null)
+const statusChartRef   = ref<HTMLCanvasElement | null>(null)
+const topItemsChartRef = ref<HTMLCanvasElement | null>(null)
+let lineChart:     Chart | null = null
+let statusChart:   Chart | null = null
+let topItemsChart: Chart | null = null
+
+const CHART_COLORS = ['#6366f1','#8b5cf6','#ec4899','#f59e0b','#10b981','#3b82f6','#f97316','#14b8a6']
+const STATUS_COLORS: Record<string, string> = {
+  pending:   '#f59e0b',
+  preparing: '#3b82f6',
+  ready:     '#10b981',
+  completed: '#6366f1',
+  done:      '#9ca3af',
+  cancelled: '#ef4444',
+}
+
+async function loadDashboard() {
+  if (!restaurantId.value) return
+  dashLoading.value = true
+  try {
+    const { data } = await api.get<DashStats>(`/manager/dashboard/${restaurantId.value}`)
+    dashStats.value = data
+  } catch(e) {
+    console.error('[Manager] loadDashboard error:', e)
+  } finally {
+    dashLoading.value = false
+  }
+}
+
+function renderLineChart() {
+  if (!lineChartRef.value || !dashStats.value?.daily?.length) return
+  lineChart?.destroy()
+  const daily = dashStats.value.daily
+  lineChart = new Chart(lineChartRef.value, {
+    type: 'line',
+    data: {
+      labels: daily.map((r) => new Date(r.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })),
+      datasets: [
+        {
+          label: 'Revenue (₹)',
+          data: daily.map((r) => r.revenue),
+          borderColor: '#6366f1',
+          backgroundColor: 'rgba(99,102,241,0.08)',
+          tension: 0.4, fill: true, pointRadius: 3, yAxisID: 'y',
+        },
+        {
+          label: 'Orders',
+          data: daily.map((r) => r.orders),
+          borderColor: '#10b981',
+          backgroundColor: 'transparent',
+          tension: 0.4, fill: false, pointRadius: 3, borderDash: [4,3], yAxisID: 'y1',
+        },
+      ],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+        tooltip: { callbacks: { label: (ctx) => ctx.datasetIndex === 0 ? ` ₹${Number(ctx.raw).toLocaleString('en-IN')}` : ` ${ctx.raw} orders` } },
+      },
+      scales: {
+        y:  { beginAtZero: true, position: 'left',  grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { callback: (v) => '₹' + Number(v).toLocaleString('en-IN') } },
+        y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, ticks: { stepSize: 1 } },
+        x:  { grid: { display: false } },
+      },
+    },
+  })
+}
+
+function renderStatusChart() {
+  if (!statusChartRef.value || !dashStats.value?.status_breakdown?.length) return
+  statusChart?.destroy()
+  const sb = dashStats.value.status_breakdown
+  statusChart = new Chart(statusChartRef.value, {
+    type: 'doughnut',
+    data: {
+      labels: sb.map((r) => r.status.charAt(0).toUpperCase() + r.status.slice(1)),
+      datasets: [{ data: sb.map((r) => r.count), backgroundColor: sb.map((r) => STATUS_COLORS[r.status] ?? '#9ca3af'), borderWidth: 2, borderColor: '#fff' }],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } },
+        tooltip: { callbacks: { label: (ctx) => ` ${ctx.label}: ${ctx.raw} orders` } },
+      },
+    },
+  })
+}
+
+function renderTopItemsChart() {
+  if (!topItemsChartRef.value || !dashStats.value?.top_items?.length) return
+  topItemsChart?.destroy()
+  const items = dashStats.value.top_items
+  topItemsChart = new Chart(topItemsChartRef.value, {
+    type: 'bar',
+    data: {
+      labels: items.map((i) => i.name.length > 16 ? i.name.slice(0,16)+'…' : i.name),
+      datasets: [
+        {
+          label: 'Qty Sold',
+          data: items.map((i) => i.qty_sold),
+          backgroundColor: CHART_COLORS,
+          borderRadius: 6, borderSkipped: false, yAxisID: 'y',
+        },
+        {
+          label: 'Revenue (₹)',
+          data: items.map((i) => i.revenue),
+          backgroundColor: CHART_COLORS.map((c) => c + '55'),
+          borderColor: CHART_COLORS,
+          borderWidth: 2, borderRadius: 6, borderSkipped: false, yAxisID: 'y1',
+        },
+      ],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+        tooltip: { callbacks: { label: (ctx) => ctx.datasetIndex === 0 ? ` ${ctx.raw} sold` : ` ₹${Number(ctx.raw).toLocaleString('en-IN')}` } },
+      },
+      scales: {
+        y:  { beginAtZero: true, position: 'left',  grid: { color: 'rgba(0,0,0,0.05)' }, title: { display: true, text: 'Qty Sold' } },
+        y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, ticks: { callback: (v) => '₹' + Number(v).toLocaleString('en-IN') } },
+        x:  { grid: { display: false } },
+      },
+    },
+  })
+}
+
+// ── Past Orders ──────────────────────────────────────────────────────────────
+type PastOrder = {
+  id: string; menu_name: string; price: number; quantity: number; amount: number
+  table_no: number | null; status: string; customer_ph_no: string
+  order_group_id: string | null; created_at: string
+}
+const pastOrders    = ref<PastOrder[]>([])
+const ordersLoading = ref(false)
+
+async function loadPastOrders() {
+  if (!restaurantId.value) return
+  ordersLoading.value = true
+  try {
+    const { data } = await api.get<PastOrder[]>(`/manager/orders/${restaurantId.value}`)
+    pastOrders.value = data
+  } finally { ordersLoading.value = false }
+}
+
+function orderStatusClass(s: string) {
+  const map: Record<string, string> = {
+    pending:   'bg-yellow-50 text-yellow-700 border border-yellow-200',
+    preparing: 'bg-blue-50 text-blue-700 border border-blue-200',
+    ready:     'bg-green-50 text-green-700 border border-green-200',
+    completed: 'bg-indigo-50 text-indigo-600 border border-indigo-200',
+    done:      'bg-gray-100 text-gray-500 border border-gray-200',
+    cancelled: 'bg-red-50 text-red-700 border border-red-200',
+  }
+  return map[s] ?? 'bg-gray-100 text-gray-500'
+}
+
+function formatDate(dateStr: string) {
+  return new Date(dateStr).toLocaleString('en-IN', {
+    day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+  })
+}
+
+// ── Bills ─────────────────────────────────────────────────────────────────────
+type Bill = {
+  id: string; created_at: string; total_amount: number; tax_amount: number
+  discount_amount: number; final_amount: number; payment_method: string
+  payment_status: boolean; order_id: string; table_no: number | null
+  customer_ph_no: string; order_group_id: string | null
+}
+const bills        = ref<Bill[]>([])
+const billsLoading = ref(false)
+
+async function loadBills() {
+  if (!restaurantId.value) return
+  billsLoading.value = true
+  try {
+    const { data } = await api.get<Bill[]>(`/manager/bills/${restaurantId.value}`)
+    bills.value = data
+  } finally { billsLoading.value = false }
+}
+
+watch(activeSectionId, (id) => {
+  if (id === 'inventory') loadInventory()
+  if (id === 'staff') {
+    loadStaffRoles()
+    loadStaff()
+  }
+  if (id === 'tables')    loadPastOrders()
+  if (id === 'billing')   loadBills()
+  if (id === 'dashboard') loadDashboard()
+})
+
+// Render charts after dashLoading → false and canvas is in DOM
+watch(dashLoading, async (loading) => {
+  if (!loading && dashStats.value) {
+    await nextTick()
+    await nextTick() // two ticks: first renders v-else, second mounts canvas
+    renderLineChart()
+    renderStatusChart()
+    renderTopItemsChart()
+  }
+})
+
+onMounted(() => { loadMenu(); loadInventory(); loadDashboard() })
 </script>
