@@ -1,13 +1,16 @@
 import uuid
+from uuid import UUID
 from typing import List, Optional
+from datetime import date, datetime
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, field_validator, ConfigDict
 from sqlmodel import Session, select
 
 from database import get_session
-from models import Menu, Orders, Bills
-from security import decode_access_token
+from models import Menu, Orders, Bills, Users, Roles
+from security import decode_access_token, get_password_hash
 
 router = APIRouter(prefix="/manager", tags=["manager"])
 
@@ -22,6 +25,19 @@ def require_manager(request: Request) -> dict:
     if not payload or payload.get("role") not in ("admin", "manager"):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Manager access required")
     return payload
+
+
+# ─── Helper ───────────────────────────────────────────────────────────────────
+
+def _ensure_existing_role(session: Session, role_id: Optional[UUID]) -> None:
+    if role_id is None:
+        return
+    role = session.get(Roles, role_id)
+    if not role:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Role {role_id} not found",
+        )
 
 
 # ─── Schemas ──────────────────────────────────────────────────────────────────
@@ -64,6 +80,64 @@ class MenuItemUpdate(BaseModel):
         return v
 
 
+class RoleRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    name: str
+
+
+class UserCreate(BaseModel):
+    name: str
+    ph_no: str
+    email: str
+    password: str
+    blocked: bool = False
+    address: str
+    city: str
+    state: str
+    pincode: int
+    salary: Decimal = Decimal("0")    # DB has NOT NULL constraint
+    hire_date: Optional[date] = None  # will default to today() in create_user if None
+    status: Optional[str] = "active"
+    restaurant_id: Optional[UUID] = None
+    role_id: Optional[UUID] = None
+
+
+class UserRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+    ph_no: str
+    email: str
+    blocked: bool
+    address: str
+    city: str
+    state: str
+    pincode: int
+    created_at: Optional[datetime] = None
+    is_deleted: Optional[bool] = None
+    salary: Optional[Decimal] = None
+    hire_date: Optional[date] = None
+    status: Optional[str] = None
+    restaurant_id: Optional[UUID] = None
+    role_id: Optional[UUID] = None
+
+
+class UserUpdate(BaseModel):
+    ph_no: Optional[str] = None
+    blocked: Optional[bool] = None
+    address: Optional[str] = None
+    city: Optional[str] = None
+    state: Optional[str] = None
+    pincode: Optional[int] = None
+    salary: Optional[Decimal] = None
+    hire_date: Optional[date] = None
+    status: Optional[str] = None
+    restaurant_id: Optional[UUID] = None
+    role_id: Optional[UUID] = None
+
+
 # ─── Menu CRUD ────────────────────────────────────────────────────────────────
 
 @router.get("/menu")
@@ -73,17 +147,12 @@ def list_menu(
     session: Session = Depends(get_session),
     _: dict = Depends(require_manager),
 ):
-    """
-    Returns all non-deleted menu items for a restaurant.
-    Pass ?include_unavailable=true to also fetch unavailable items.
-    """
     query = select(Menu).where(
         Menu.restaurant_id == restaurant_id,
         Menu.is_deleted == False,  # noqa: E712
     )
     if not include_unavailable:
         query = query.where(Menu.is_available == True)  # noqa: E712
-
     items = session.exec(query.order_by(Menu.name)).all()
     return items
 
@@ -107,10 +176,8 @@ def create_menu_item(
     _: dict = Depends(require_manager),
 ):
     data = payload.model_dump()
-    # Convert RawMaterial objects → plain dicts for JSONB storage
     if data.get("raw_materials"):
         data["raw_materials"] = [rm for rm in data["raw_materials"]]
-
     item = Menu(**data)
     session.add(item)
     session.commit()
@@ -130,17 +197,13 @@ def update_menu_item(
         raise HTTPException(status_code=404, detail="Menu item not found")
 
     update_data = payload.model_dump(exclude_unset=True)
-
-    # Convert RawMaterial objects → plain dicts for JSONB storage
     if "raw_materials" in update_data and update_data["raw_materials"] is not None:
         update_data["raw_materials"] = [
             rm if isinstance(rm, dict) else rm.model_dump()
             for rm in update_data["raw_materials"]
         ]
-
     for k, v in update_data.items():
         setattr(item, k, v)
-
     session.add(item)
     session.commit()
     session.refresh(item)
@@ -153,11 +216,9 @@ def delete_menu_item(
     session: Session = Depends(get_session),
     _: dict = Depends(require_manager),
 ):
-    """Soft-delete — sets is_deleted = True, never removes the row."""
     item = session.get(Menu, item_id)
     if not item or item.is_deleted:
         raise HTTPException(status_code=404, detail="Menu item not found")
-
     item.is_deleted = True
     session.add(item)
     session.commit()
@@ -169,11 +230,9 @@ def toggle_availability(
     session: Session = Depends(get_session),
     _: dict = Depends(require_manager),
 ):
-    """Quickly flip is_available without a full PUT."""
     item = session.get(Menu, item_id)
     if not item or item.is_deleted:
         raise HTTPException(status_code=404, detail="Menu item not found")
-
     item.is_available = not item.is_available
     session.add(item)
     session.commit()
@@ -190,7 +249,6 @@ def get_past_orders(
     session: Session = Depends(get_session),
     _: dict = Depends(require_manager),
 ):
-    """Returns all orders for the restaurant, latest first."""
     rows = session.exec(
         select(Orders, Menu.name, Menu.price)
         .join(Menu, Menu.id == Orders.menu_id)
@@ -225,10 +283,6 @@ def get_bills(
     session: Session = Depends(get_session),
     _: dict = Depends(require_manager),
 ):
-    """
-    Returns all bills for the restaurant joined with order info, latest first.
-    Bills are linked to orders via bills.order_id → orders.id.
-    """
     rows = session.exec(
         select(Bills, Orders.table_no, Orders.customer_ph_no,
                Orders.order_group_id, Orders.created_at.label("order_created_at"))
@@ -240,21 +294,22 @@ def get_bills(
 
     return [
         {
-            "id":               str(r.Bills.id),
-            "created_at":       str(r.Bills.created_at),
-            "total_amount":     float(r.Bills.total_amount),
-            "tax_amount":       float(r.Bills.tax_amount),
-            "discount_amount":  float(r.Bills.discount_amount) if r.Bills.discount_amount else 0,
-            "final_amount":     float(r.Bills.final_amount),
-            "payment_method":   r.Bills.payment_method,
-            "payment_status":   r.Bills.payment_status,
-            "order_id":         str(r.Bills.order_id),
-            "table_no":         r.table_no,
-            "customer_ph_no":   r.customer_ph_no,
-            "order_group_id":   str(r.order_group_id) if r.order_group_id else None,
+            "id":              str(r.Bills.id),
+            "created_at":      str(r.Bills.created_at),
+            "total_amount":    float(r.Bills.total_amount),
+            "tax_amount":      float(r.Bills.tax_amount),
+            "discount_amount": float(r.Bills.discount_amount) if r.Bills.discount_amount else 0,
+            "final_amount":    float(r.Bills.final_amount),
+            "payment_method":  r.Bills.payment_method,
+            "payment_status":  r.Bills.payment_status,
+            "order_id":        str(r.Bills.order_id),
+            "table_no":        r.table_no,
+            "customer_ph_no":  r.customer_ph_no,
+            "order_group_id":  str(r.order_group_id) if r.order_group_id else None,
         }
         for r in rows
     ]
+
 
 # ─── Dashboard stats ──────────────────────────────────────────────────────────
 
@@ -265,19 +320,11 @@ def get_dashboard_stats(
     session: Session = Depends(get_session),
     _: dict = Depends(require_manager),
 ):
-    """
-    Returns all stats needed for the manager dashboard:
-    - daily revenue + orders (last N days)
-    - top selling items (by qty)
-    - order status breakdown
-    - total revenue & orders
-    """
-    from datetime import date, timedelta
+    from datetime import timedelta
     from sqlalchemy import cast, func, Date as SADate
 
     cutoff = date.today() - timedelta(days=days)
 
-    # Daily revenue + orders
     daily_rows = session.exec(
         select(
             cast(Orders.created_at, SADate).label("day"),
@@ -288,13 +335,12 @@ def get_dashboard_stats(
         .where(
             Orders.restaurant_id == restaurant_id,
             Orders.created_at >= cutoff,
-            Menu.is_deleted == False,          # noqa: E712
+            Menu.is_deleted == False,  # noqa: E712
         )
         .group_by("day")
         .order_by("day")
     ).all()
 
-    # Top selling items
     top_items = session.exec(
         select(
             Menu.name,
@@ -305,14 +351,13 @@ def get_dashboard_stats(
         .where(
             Orders.restaurant_id == restaurant_id,
             Orders.created_at >= cutoff,
-            Menu.is_deleted == False,          # noqa: E712
+            Menu.is_deleted == False,  # noqa: E712
         )
         .group_by(Menu.id, Menu.name)
         .order_by(func.sum(Orders.quantity).desc())
         .limit(8)
     ).all()
 
-    # Order status breakdown
     status_rows = session.exec(
         select(Orders.status, func.count(Orders.id).label("count"))
         .where(
@@ -322,13 +367,9 @@ def get_dashboard_stats(
         .group_by(Orders.status)
     ).all()
 
-    # Totals
-    total_revenue = sum(float(r.revenue) for r in daily_rows)
-    total_orders  = sum(r.orders for r in daily_rows)
-
     return {
-        "total_revenue": round(total_revenue, 2),
-        "total_orders":  total_orders,
+        "total_revenue": round(sum(float(r.revenue) for r in daily_rows), 2),
+        "total_orders":  sum(r.orders for r in daily_rows),
         "daily": [
             {"date": str(r.day), "orders": r.orders, "revenue": float(r.revenue)}
             for r in daily_rows
@@ -342,3 +383,119 @@ def get_dashboard_stats(
             for r in status_rows
         ],
     }
+
+
+# ─── Roles (read-only) ────────────────────────────────────────────────────────
+
+@router.get("/roles", response_model=list[RoleRead])
+def list_roles(
+    session: Session = Depends(get_session),
+    _: dict = Depends(require_manager),
+):
+    return session.exec(select(Roles)).all()
+
+
+# ─── User management ──────────────────────────────────────────────────────────
+
+@router.get("/users", response_model=list[UserRead])
+def list_users(
+    include_deleted: bool = False,
+    session: Session = Depends(get_session),
+    _: dict = Depends(require_manager),
+):
+    statement = select(Users)
+    if not include_deleted:
+        statement = statement.where(
+            (Users.is_deleted == False) | (Users.is_deleted.is_(None))  # noqa: E712
+        )
+    return session.exec(statement).all()
+
+
+@router.post("/users/create", response_model=UserRead, status_code=status.HTTP_201_CREATED)
+def create_user(
+    payload: UserCreate,
+    session: Session = Depends(get_session),
+    _: dict = Depends(require_manager),
+):
+    if session.exec(select(Users).where(Users.email == payload.email)).first():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail="A user with this email already exists")
+    if session.exec(select(Users).where(Users.name == payload.name)).first():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail="A user with this name already exists")
+
+    _ensure_existing_role(session, payload.role_id)
+
+    user = Users(
+        name=payload.name,
+        ph_no=payload.ph_no,
+        email=payload.email,
+        password=get_password_hash(payload.password),
+        blocked=payload.blocked,
+        address=payload.address,
+        city=payload.city,
+        state=payload.state,
+        pincode=payload.pincode,
+        salary=payload.salary if payload.salary is not None else Decimal("0"),
+        hire_date=payload.hire_date if payload.hire_date is not None else date.today(),
+        status=payload.status,
+        restaurant_id=payload.restaurant_id,
+        role_id=payload.role_id,
+    )
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    return user
+
+
+@router.patch("/users/{user_id}", response_model=UserRead)
+def update_user(
+    user_id: UUID,
+    payload: UserUpdate,
+    session: Session = Depends(get_session),
+    _: dict = Depends(require_manager),
+):
+    user = session.get(Users, user_id)
+    if not user or user.is_deleted:
+        raise HTTPException(status_code=404, detail="User not found")
+    _ensure_existing_role(session, payload.role_id)
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(user, key, value)
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    return user
+
+
+@router.patch("/users/{user_id}/block", response_model=UserRead)
+def block_user(
+    user_id: UUID,
+    blocked: bool,
+    session: Session = Depends(get_session),
+    _: dict = Depends(require_manager),
+):
+    user = session.get(Users, user_id)
+    if not user or user.is_deleted:
+        raise HTTPException(status_code=404, detail="User not found")
+    user.blocked = blocked
+    user.status = "blocked" if blocked else (user.status or "active")
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    return user
+
+
+@router.delete("/users/{user_id}")
+def soft_delete_user(
+    user_id: UUID,
+    session: Session = Depends(get_session),
+    _: dict = Depends(require_manager),
+):
+    user = session.get(Users, user_id)
+    if not user or user.is_deleted:
+        raise HTTPException(status_code=404, detail="User not found")
+    user.is_deleted = True
+    user.status = "deleted"
+    session.add(user)
+    session.commit()
+    return {"message": "User deleted", "user_id": str(user.id)}

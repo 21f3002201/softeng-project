@@ -83,7 +83,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { api } from '../composables/useApi'
+import { api } from '../../composables/useApi'
 
 const router = useRouter()
 const route  = useRoute()

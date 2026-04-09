@@ -18,3 +18,15 @@ api.interceptors.response.use(
     return Promise.reject(err)
   }
 )
+
+// Wrapper to return data directly
+export async function apiRequest<T>(url: string, config?: any): Promise<T> {
+  const requestConfig = { ...config }
+  if (requestConfig.body !== undefined) {
+    requestConfig.data = requestConfig.body
+    delete requestConfig.body
+  }
+
+  const response = await api(url, requestConfig)
+  return response.data
+}

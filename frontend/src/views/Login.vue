@@ -30,7 +30,7 @@
 
       <div class="text-center">
         <p class="text-sm text-gray-500 mb-2">Customer Ordering Demo</p>
-        <button @click="router.push('/customer')"
+        <button @click="router.push('/customer/login')"
           class="text-indigo-600 hover:text-indigo-800 text-sm font-medium">
           Open QR Scan Page
         </button>

@@ -156,6 +156,11 @@
           </div>
         </section>
 
+        <!-- ── STAFF & SHIFTS ─────────────────────────────────────── -->
+        <section v-else-if="activeSectionId === 'staff'" class="space-y-0 -mx-6 -my-6">
+          <ManagerStaffView />
+        </section>
+
         <!-- ── TABLES & ORDERS ───────────────────────────────────── -->
         <section v-else-if="activeSectionId === 'tables'" class="space-y-6">
           <ManagerTableView :restaurant-id="restaurantId" />
@@ -421,6 +426,7 @@ Chart.register(...registerables)
 import AdminSidebar from '../../components/admin/AdminSidebar.vue'
 import AdminTopbar from '../../components/admin/AdminTopbar.vue'
 import SummaryCards from '../../components/admin/SummaryCards.vue'
+import ManagerStaffView from '../../components/manager/ManagerStaffView.vue'
 import ManagerTableView from '../../components/manager/ManagerTableView.vue'
 import ManagerKitchenView from '../../components/manager/ManagerKitchenView.vue'
 import ManagerCashierView from '../../components/manager/ManagerCashierView.vue'
@@ -464,7 +470,7 @@ const showUnavailable = ref(true)
 
 type VegFilterVal = 'all' | 'veg' | 'nonveg'
 const vegFilter = ref<VegFilterVal>('all')
-const vegFilters = [
+const vegFilters: { value: VegFilterVal; label: string }[] = [
   { value: 'all',    label: 'All'     },
   { value: 'veg',    label: 'Veg'     },
   { value: 'nonveg', label: 'Non-Veg' },

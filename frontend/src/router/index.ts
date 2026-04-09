@@ -12,7 +12,8 @@ const ROLE_ROUTES: Record<string, string> = {
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
-    { path: '/',       name: 'user',       component: () => import('../views/LandingPage.vue') },
+    {path: '/',          name: 'home',    component: () => import('../views/Home.vue') },
+    { path: '/customer/login',       name: 'user',       component: () => import('../views/customer/LandingPage.vue') },
     { path: '/login',   name: 'login',   component: () => import('../views/Login.vue') },
     { path: '/admin',   name: 'admin',   component: () => import('../views/admin/AdminDashboard.vue'),     meta: { requiresAuth: true, role: 'admin' }         },
     { path: '/manager', name: 'manager', component: () => import('../views/manager/ManagerDashboard.vue'), meta: { requiresAuth: true, role: 'manager' }       },

@@ -23,7 +23,16 @@ def login(
     session: Session = Depends(get_session),
 ):
     user = session.exec(select(Users).where(Users.email == login_request.email)).first()
-    if not user or not verify_password(login_request.password, user.password):
+    if not user:
+        print(f"[login] No user found for email: {login_request.email}")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid credentials",
+        )
+
+    pw_ok = verify_password(login_request.password, user.password)
+    print(f"[login] email={login_request.email} | hash_prefix={user.password[:20]} | verify={pw_ok}")
+    if not pw_ok:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid credentials",
