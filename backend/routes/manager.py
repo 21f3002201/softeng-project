@@ -499,3 +499,91 @@ def soft_delete_user(
     session.add(user)
     session.commit()
     return {"message": "User deleted", "user_id": str(user.id)}
+
+# ─── Inventory CRUD ───────────────────────────────────────────────────────────
+
+class InventoryCreate(BaseModel):
+    restaurant_id: uuid.UUID
+    item_name: str
+    quantity: int
+    unit: str        # matches unit_enum: "kg" | "liter" | "piece"
+    reorder_level: Optional[int] = None
+
+
+class InventoryUpdate(BaseModel):
+    item_name: Optional[str] = None
+    quantity: Optional[int] = None
+    unit: Optional[str] = None
+    reorder_level: Optional[int] = None
+
+
+@router.get("/inventory")
+def list_inventory(
+    restaurant_id: uuid.UUID,
+    session: Session = Depends(get_session),
+    _: dict = Depends(require_manager),
+):
+    from models import Inventory
+    items = session.exec(
+        select(Inventory)
+        .where(Inventory.restaurant_id == restaurant_id)
+        .order_by(Inventory.item_name)
+    ).all()
+    return items
+
+
+@router.post("/inventory", status_code=status.HTTP_201_CREATED)
+def create_inventory_item(
+    payload: InventoryCreate,
+    session: Session = Depends(get_session),
+    _: dict = Depends(require_manager),
+):
+    from models import Inventory
+    from datetime import datetime
+    item = Inventory(
+        restaurant_id=payload.restaurant_id,
+        item_name=payload.item_name,
+        quantity=payload.quantity,
+        unit=payload.unit,
+        reorder_level=payload.reorder_level,
+        last_updated=datetime.utcnow(),
+    )
+    session.add(item)
+    session.commit()
+    session.refresh(item)
+    return item
+
+
+@router.put("/inventory/{item_id}")
+def update_inventory_item(
+    item_id: uuid.UUID,
+    payload: InventoryUpdate,
+    session: Session = Depends(get_session),
+    _: dict = Depends(require_manager),
+):
+    from models import Inventory
+    from datetime import datetime
+    item = session.get(Inventory, item_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Inventory item not found")
+    for k, v in payload.model_dump(exclude_unset=True).items():
+        setattr(item, k, v)
+    item.last_updated = datetime.utcnow()
+    session.add(item)
+    session.commit()
+    session.refresh(item)
+    return item
+
+
+@router.delete("/inventory/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_inventory_item(
+    item_id: uuid.UUID,
+    session: Session = Depends(get_session),
+    _: dict = Depends(require_manager),
+):
+    from models import Inventory
+    item = session.get(Inventory, item_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Inventory item not found")
+    session.delete(item)
+    session.commit()

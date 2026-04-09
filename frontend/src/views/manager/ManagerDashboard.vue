@@ -64,7 +64,7 @@
                   <button v-for="f in vegFilters" :key="f.value" type="button"
                     class="px-3 py-2 text-sm"
                     :class="vegFilter === f.value ? 'bg-indigo-50 text-indigo-700' : 'bg-white text-gray-700 hover:bg-gray-50'"
-                    @click="vegFilter = f.value">{{ f.label }}
+                    @click="vegFilter = f.value as VegFilterVal">{{ f.label }}
                   </button>
                 </div>
                 <!-- Availability filter -->
@@ -158,6 +158,16 @@
 
         <!-- ── STAFF & SHIFTS ─────────────────────────────────────── -->
         <section v-else-if="activeSectionId === 'staff'" class="space-y-0 -mx-6 -my-6">
+          <ManagerStaffView />
+        </section>
+
+        <!-- ── INVENTORY ──────────────────────────────────────── -->
+        <section v-else-if="activeSectionId === 'inventory'" class="space-y-6">
+          <ManagerInventoryView :restaurant-id="restaurantId" />
+        </section>
+
+        <!-- ── STAFF & SHIFTS ─────────────────────────────────────── -->
+        <section v-else-if="activeSectionId === 'staff'" class="space-y-0 -mx-6 -my-6 pt-6 px-6">
           <ManagerStaffView />
         </section>
 
@@ -430,6 +440,7 @@ import ManagerStaffView from '../../components/manager/ManagerStaffView.vue'
 import ManagerTableView from '../../components/manager/ManagerTableView.vue'
 import ManagerKitchenView from '../../components/manager/ManagerKitchenView.vue'
 import ManagerCashierView from '../../components/manager/ManagerCashierView.vue'
+import ManagerInventoryView from '../../components/manager/ManagerInventoryView.vue'
 import { api } from '../../composables/useApi'
 
 // ── Sidebar ───────────────────────────────────────────────────────────────────
@@ -470,7 +481,7 @@ const showUnavailable = ref(true)
 
 type VegFilterVal = 'all' | 'veg' | 'nonveg'
 const vegFilter = ref<VegFilterVal>('all')
-const vegFilters: { value: VegFilterVal; label: string }[] = [
+const vegFilters = [
   { value: 'all',    label: 'All'     },
   { value: 'veg',    label: 'Veg'     },
   { value: 'nonveg', label: 'Non-Veg' },
