@@ -8,7 +8,7 @@ from security import ACCESS_TOKEN_EXPIRE_MINUTES, generate_access_token, verify_
 
 router = APIRouter()
 
-ALLOWED_ROLES = {"admin", "manager", "wait_staff", "kitchen_staff", "biller"}
+ALLOWED_ROLES = {"admin", "manager", "wait_staff", "kitchen_staff", "cashier"}
 
 
 class LoginRequest(BaseModel):
@@ -39,11 +39,7 @@ def login(
         )
 
     access_token = generate_access_token(
-        data={
-            "sub": str(user.id),
-            "role": role_name,
-            "restaurant_id": str(user.restaurant_id) if user.restaurant_id else None,
-        }
+        data={"sub": str(user.id), "role": role_name}
     )
 
     response.set_cookie(

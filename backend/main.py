@@ -7,8 +7,8 @@ from routes.admin import router as admin_router
 from routes.manager import router as manager_router
 from routes.waiter import router as waiter_router
 from routes.kitchen import router as kitchen_router
-from routes.billing import router as billing_router
-from routes.ai import router as ai_router
+from routes.cashier import router as cashier_router
+from routes.customer import router as customer_router
 
 app = FastAPI(title="RestroOps API")
 
@@ -26,8 +26,8 @@ app.include_router(admin_router)
 app.include_router(manager_router)
 app.include_router(waiter_router)
 app.include_router(kitchen_router)
-app.include_router(billing_router)
-app.include_router(ai_router)
+app.include_router(cashier_router)
+app.include_router(customer_router)
 
 
 @app.get("/health")

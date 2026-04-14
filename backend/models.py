@@ -134,6 +134,25 @@ class Menu(SQLModel, table=True):
     )
 
 
+
+# ─── Tables ───────────────────────────────────────────────────────────────────
+
+class Tables(SQLModel, table=True):
+    __tablename__ = "tables"
+
+    id: uuid.UUID = Field(
+        default_factory=uuid.uuid4,
+        sa_column=sa.Column(PG_UUID(as_uuid=True), primary_key=True,
+                            server_default=text("gen_random_uuid()"))
+    )
+    restaurant_id: uuid.UUID = Field(
+        sa_column=sa.Column(PG_UUID(as_uuid=True),
+                            sa.ForeignKey("restaurants.id"), nullable=False)
+    )
+    table_no: int
+    status: str = "available"  # "available" | "occupied"
+
+
 # ─── Orders ───────────────────────────────────────────────────────────────────
 
 class Orders(SQLModel, table=True):
@@ -164,6 +183,65 @@ class Orders(SQLModel, table=True):
     order_group_id: Optional[uuid.UUID] = Field(
         default=None,
         sa_column=sa.Column(PG_UUID(as_uuid=True), nullable=True)
+    )
+
+
+
+# ─── Feedback ─────────────────────────────────────────────────────────────────
+
+class Feedback(SQLModel, table=True):
+    __tablename__ = "feedback"
+
+    id: uuid.UUID = Field(
+        default_factory=uuid.uuid4,
+        sa_column=sa.Column(PG_UUID(as_uuid=True), primary_key=True,
+                            server_default=text("gen_random_uuid()"))
+    )
+    restaurant_id: uuid.UUID = Field(
+        sa_column=sa.Column(PG_UUID(as_uuid=True),
+                            sa.ForeignKey("restaurants.id"), nullable=False)
+    )
+    table_no: int
+    order_group_id: Optional[uuid.UUID] = Field(
+        default=None,
+        sa_column=sa.Column(PG_UUID(as_uuid=True), nullable=True)
+    )
+    rating: Optional[int] = None     # 1-5
+    comment: Optional[str] = None
+    created_at: Optional[datetime] = Field(
+        default=None,
+        sa_column=sa.Column(sa.TIMESTAMP(timezone=True), server_default=text("now()"))
+    )
+
+
+
+# ─── Bills ────────────────────────────────────────────────────────────────────
+
+class Bills(SQLModel, table=True):
+    __tablename__ = "bills"
+
+    id: uuid.UUID = Field(
+        default_factory=uuid.uuid4,
+        sa_column=sa.Column(PG_UUID(as_uuid=True), primary_key=True,
+                            server_default=text("gen_random_uuid()"))
+    )
+    created_at: Optional[datetime] = Field(
+        default=None,
+        sa_column=sa.Column(sa.TIMESTAMP(timezone=True), server_default=text("now()"))
+    )
+    total_amount: float
+    tax_amount: float
+    discount_amount: Optional[float] = None
+    final_amount: float
+    payment_method: str   # payment_method_enum in DB
+    payment_status: bool = False
+    updated_at: Optional[datetime] = Field(
+        default=None,
+        sa_column=sa.Column(sa.TIMESTAMP(timezone=True), server_default=text("now()"))
+    )
+    order_id: uuid.UUID = Field(
+        sa_column=sa.Column(PG_UUID(as_uuid=True),
+                            sa.ForeignKey("orders.id"), nullable=False)
     )
 
 

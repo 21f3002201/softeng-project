@@ -30,7 +30,7 @@
 
       <div class="text-center">
         <p class="text-sm text-gray-500 mb-2">Customer Ordering Demo</p>
-        <button @click="router.push('/customer/scan')"
+        <button @click="router.push('/customer')"
           class="text-indigo-600 hover:text-indigo-800 text-sm font-medium">
           Open QR Scan Page
         </button>
@@ -53,48 +53,30 @@ const password = ref('')
 const error    = ref('')
 const loading  = ref(false)
 
-// Maps every role the backend can return → frontend route name
 const ROLE_ROUTES: Record<string, string> = {
-  'admin':      'admin',
-  'manager':    'manager',
-  'wait_staff': 'waiter',   // ← exact string the DB/backend returns
-  'kitchen_staff': 'kitchen',
-  'biller': 'billing',
+  admin:         'admin',
+  manager:       'manager',
+  wait_staff:    'waiter',
+  kitchen_staff: 'kitchen',
+  cashier:       'cashier',
 }
 
 async function handleLogin() {
-  error.value   = ''
-  loading.value = true
-
+  error.value = ''; loading.value = true
   try {
-    const { data } = await api.post('/login', {
-      email:    email.value,
-      password: password.value,
-    })
-
-    // Log so you can see the exact role string in the browser console
+    const { data } = await api.post('/login', { email: email.value, password: password.value })
     console.log('[Login] response:', data)
 
-    const role: string = data.role ?? ''
-    const route = ROLE_ROUTES[role]
+    const role: string  = data.role ?? ''
+    const routeName     = ROLE_ROUTES[role]
 
-    if (!route) {
-      error.value = `Unknown role "${role}". Contact support.`
-      return
-    }
+    if (!routeName) { error.value = `Unknown role "${role}". Contact support.`; return }
 
-    // Store auth state
-    auth.setAuth(role as 'admin' | 'manager' | 'wait_staff' | 'kitchen_staff' | 'biller', data.user_id, data.name)
+    auth.setAuth(role as never, data.user_id, data.name)
+    if (data.restaurant_id) localStorage.setItem('restaurant_id', data.restaurant_id)
+    else localStorage.removeItem('restaurant_id')
 
-    if (data.restaurant_id) {
-      localStorage.setItem('restaurant_id', data.restaurant_id)
-    } else {
-      localStorage.removeItem('restaurant_id')
-    }
-
-    // Navigate to the correct dashboard
-    await router.push({ name: route })
-
+    await router.push({ name: routeName })
   } catch (err: unknown) {
     const e = err as { response?: { data?: { detail?: string } } }
     error.value = e?.response?.data?.detail ?? 'Invalid credentials'
