@@ -1,32 +1,72 @@
 # softeng-project
 
 # How to run?
-## Backend
-- Go to `backend` directory
-- Create `.env` like `backend/.env.example` (do in `backend` directory)
-```
-DATABASE_HOST=
-DATABASE_PORT=
-DATABASE=
-DATABASE_USER=
-DATABASE_PASSWORD=
-DATABASE_URL=postgresql://${DATABASE_USER}:${DATABASE_PASSWORD}@${DATABASE_HOST}:${DATABASE_PORT}/${DATABASE}
-ACCESS_TOKEN_EXPIRE_MINUTES=
-JWT_SECRET_KEY=
-JWT_ALGORITHM=
-OPENAI_API_KEY=
-```
-- Run `uv sync` to install dependencies mentioned in `backend/pyproject.toml`
-- Run `uv run fastapi dev main.py`
-- Go to `http://127.0.0.1:8000/docs`
-- Test the API using Swagger UI (OpenAPI)
 
-### AI Semantic Search Setup
-- Check readiness: `GET http://127.0.0.1:8000/ai/health`
-- Optional deep OpenAI check: `GET http://127.0.0.1:8000/ai/health?deep_openai_check=true`
-- Reindex dish embeddings (PowerShell):
-	- `./scripts/reindex-menu-semantic.ps1`
-	- Or scoped by restaurant: `./scripts/reindex-menu-semantic.ps1 -RestaurantId <uuid>`
+## Backend
+
+### Setup Environment Variables
+- Go to `backend` directory
+- Create `.env` file (copy from `.env.example` if available) with the following variables:
+
+```
+# Database
+DATABASE_HOST=aws-1-ap-south-1.pooler.supabase.com
+DATABASE_PORT=5432
+DATABASE=postgres
+DATABASE_USER=postgres.<your-project-id>
+DATABASE_PASSWORD=<your-password>
+DATABASE_URL=postgresql://${DATABASE_USER}:${DATABASE_PASSWORD}@${DATABASE_HOST}:${DATABASE_PORT}/${DATABASE}
+
+# JWT
+ACCESS_TOKEN_EXPIRE_MINUTES=30
+JWT_SECRET_KEY=your-secret-key-here
+JWT_ALGORITHM=HS256
+
+# OpenAI (for AI features)
+OPENAI_API_KEY=sk-...
+
+# Twilio (for SMS marketing campaigns)
+TWILIO_ACCOUNT_SID=AC...
+TWILIO_AUTH_TOKEN=your-auth-token
+TWILIO_FROM_PHONE=+1234567890
+```
+
+### Install and Run
+- Install dependencies: `uv sync`
+- **Easy startup** (recommended): `.\scripts\start-backend.ps1`
+  - Or specify a different port: `.\scripts\start-backend.ps1 -Port 8001`
+- **Manual startup**: `uv run fastapi dev main.py`
+- Backend will run on `http://127.0.0.1:8000`
+- API docs: `http://127.0.0.1:8000/docs` (Swagger UI)
+
+### AI Features
+
+#### Health Check
+- Check backend readiness: `GET http://127.0.0.1:8000/ai/health`
+- Deep OpenAI check (requires quota): `GET http://127.0.0.1:8000/ai/health?deep_openai_check=true`
+
+#### Semantic Search
+- **Reindex menu dishes** (PowerShell):
+  - `./scripts/reindex-menu-semantic.ps1`
+  - Or by restaurant: `./scripts/reindex-menu-semantic.ps1 -RestaurantId <uuid>`
+- Requires: OpenAI API key with available embeddings quota
+
+#### Marketing Campaigns (SMS + OpenAI)
+- **Restricted to phone:** `7352075812` (for preview/testing)
+- **Preview campaign message**: 
+  ```
+  POST /ai/marketing/preview
+  Body: { "phone": "7352075812" }
+  ```
+  - Returns top dishes from order history + AI-generated promo message
+- **Send campaign**:
+  ```
+  POST /ai/marketing/send
+  Body: { "phone": "7352075812" }
+  ```
+  - Generates message based on customer order history
+  - Sends real SMS via Twilio
+  - Requires Twilio credentials in `.env`
 
 ## Frontend
 ### Prerequisites
@@ -46,10 +86,19 @@ Frontend Dependencies:
 
 ### Steps to Run the Frontend
 
-- Go to `frontend` directory: cd frontend
+- Go to `frontend` directory: `cd frontend`
 - Install dependencies: `npm install`
 - Start the development server:  `npm run dev`
-- Open the URL displayed in the terminal : (typically) `http://localhost:5173`
+- Open the URL displayed in the terminal: (typically) `http://localhost:5173`
+
+### Features
+
+#### Customer Menu with Semantic Search
+- Navigate to **Customer** view → **Menu**
+- Search for dishes by typing (e.g., "paneer", "biryani")
+- Search triggers AI semantic similarity when typing 2+ characters
+- Results show match percentage and add-to-cart functionality
+- Requires backend AI health check to pass
 
 
 
