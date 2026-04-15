@@ -53,6 +53,44 @@ def _build_fallback_sms(top_dishes: list[str]) -> str:
     )
 
 
+def _digits_only(value: str) -> str:
+    return "".join(ch for ch in value if ch.isdigit())
+
+
+def _is_allowed_phone(phone: str) -> bool:
+    digits = _digits_only(phone)
+    return digits == ALLOWED_PREVIEW_PHONE or digits.endswith(ALLOWED_PREVIEW_PHONE)
+
+
+def _send_sms_via_twilio(*, to_phone: str, message: str) -> None:
+    account_sid = config.get("TWILIO_ACCOUNT_SID") or os.getenv("TWILIO_ACCOUNT_SID")
+    auth_token = config.get("TWILIO_AUTH_TOKEN") or os.getenv("TWILIO_AUTH_TOKEN")
+    from_phone = config.get("TWILIO_FROM_PHONE") or os.getenv("TWILIO_FROM_PHONE")
+
+    if not account_sid or not auth_token or not from_phone:
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "Twilio is not configured. Set TWILIO_ACCOUNT_SID, "
+                "TWILIO_AUTH_TOKEN, and TWILIO_FROM_PHONE."
+            ),
+        )
+
+    try:
+        from twilio.rest import Client  # Imported lazily to avoid hard startup failure.
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Twilio SDK is unavailable: {exc}",
+        )
+
+    try:
+        client = Client(account_sid, auth_token)
+        client.messages.create(from_=from_phone, body=message, to=to_phone)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"SMS send failed: {exc}")
+
+
 def _embedding_to_vector_literal(values: list[float]) -> str:
     return "[" + ",".join(f"{v:.8f}" for v in values) + "]"
 
@@ -363,7 +401,7 @@ def marketing_preview(
     payload: MarketingPreviewRequest,
     session: Session = Depends(get_session),
 ):
-    if payload.phone != ALLOWED_PREVIEW_PHONE:
+    if not _is_allowed_phone(payload.phone):
         raise HTTPException(
             status_code=400,
             detail=f"Preview is restricted to {ALLOWED_PREVIEW_PHONE}",
@@ -439,11 +477,11 @@ def marketing_send(
 ):
     preview = marketing_preview(MarketingPreviewRequest(phone=payload.phone), session)
 
-    # Keep sending simple for now: return simulated send success for demo workflow.
-    # Replace provider="mock" with a real SMS gateway integration when ready.
+    _send_sms_via_twilio(to_phone=payload.phone, message=preview.generated_message)
+
     return MarketingSendResponse(
         phone=preview.phone,
         sent=True,
-        provider="mock",
+        provider="twilio",
         generated_message=preview.generated_message,
     )
