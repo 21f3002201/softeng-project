@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from difflib import SequenceMatcher
 from collections import Counter
 from typing import Any
 from uuid import UUID
@@ -127,6 +128,81 @@ def _ensure_embedding_schema(session: Session) -> None:
         )
     except Exception:
         pass
+
+
+def _normalize_search_text(value: str) -> str:
+    return " ".join(value.lower().strip().split())
+
+
+def _best_menu_name_match(candidates: list[str], query: str) -> tuple[str | None, float]:
+    normalized_query = _normalize_search_text(query)
+    best_name: str | None = None
+    best_score = 0.0
+
+    for candidate in candidates:
+        normalized_candidate = _normalize_search_text(candidate)
+        if not normalized_candidate:
+            continue
+
+        candidate_tokens = normalized_candidate.split()
+        score = SequenceMatcher(None, normalized_query, normalized_candidate).ratio()
+        for token in candidate_tokens:
+            score = max(score, SequenceMatcher(None, normalized_query, token).ratio())
+
+        if score > best_score:
+            best_score = score
+            best_name = candidate
+
+    return best_name, best_score
+
+
+def _resolve_typo_query(
+    session: Session,
+    query: str,
+    restaurant_id: UUID | None,
+    *,
+    threshold: float = 0.35,
+) -> str:
+    normalized_query = _normalize_search_text(query)
+    if len(normalized_query) < 3:
+        return normalized_query
+
+    if restaurant_id:
+        rows = session.execute(
+            sa.text(
+                """
+                SELECT name
+                FROM menu
+                WHERE is_deleted = false
+                  AND is_available = true
+                  AND restaurant_id = CAST(:restaurant_id AS uuid)
+                """
+            ),
+            {"restaurant_id": str(restaurant_id)},
+        ).all()
+    else:
+        rows = session.execute(
+            sa.text(
+                """
+                SELECT name
+                FROM menu
+                WHERE is_deleted = false
+                  AND is_available = true
+                """
+            )
+        ).all()
+
+    if not rows:
+        return normalized_query
+
+    corrected_name, score = _best_menu_name_match([str(row.name) for row in rows], normalized_query)
+    if not corrected_name or score < threshold:
+        return normalized_query
+
+    if corrected_name.lower() == normalized_query.lower():
+        return normalized_query
+
+    return corrected_name
 
 
 class ReindexResponse(BaseModel):
@@ -269,10 +345,12 @@ def semantic_search_menu(
 ):
     _ensure_embedding_schema(session)
 
+    search_query = _resolve_typo_query(session, query, restaurant_id)
+
     query_vector_literal: str | None = None
     client = _get_openai_client()
     try:
-        query_embed = client.embeddings.create(model=EMBED_MODEL, input=query)
+        query_embed = client.embeddings.create(model=EMBED_MODEL, input=search_query)
         query_vector_literal = _embedding_to_vector_literal(query_embed.data[0].embedding)
     except Exception as exc:
         if not _is_quota_error(exc):
@@ -339,21 +417,21 @@ def semantic_search_menu(
                         WHEN lower(m.name) = lower(:query) THEN 0.99
                         WHEN lower(m.name) LIKE lower(:prefix_q) THEN 0.90
                         WHEN lower(m.name) LIKE lower(:contains_q) THEN 0.75
-                        ELSE 0.50
+                                                ELSE 0.50
                     END AS similarity
                 FROM menu m
                 WHERE m.is_deleted = false
                   AND m.is_available = true
-                  AND m.name ILIKE :contains_q
+                                    AND m.name ILIKE :contains_q
                   AND (:restaurant_id IS NULL OR m.restaurant_id = CAST(:restaurant_id AS uuid))
                 ORDER BY similarity DESC, m.name ASC
                 LIMIT :limit
                 """
             ),
             {
-                "query": query,
-                "prefix_q": f"{query}%",
-                "contains_q": f"%{query}%",
+                "query": search_query,
+                "prefix_q": f"{search_query}%",
+                "contains_q": f"%{search_query}%",
                 "restaurant_id": str(restaurant_id) if restaurant_id else None,
                 "limit": limit,
             },
