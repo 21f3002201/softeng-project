@@ -28,6 +28,31 @@ def _get_openai_client() -> OpenAI:
     return OpenAI(api_key=api_key)
 
 
+def _raise_openai_unavailable(exc: Exception) -> None:
+    message = str(exc)
+    if "insufficient_quota" in message or "exceeded your current quota" in message:
+        raise HTTPException(
+            status_code=503,
+            detail="OpenAI quota is exhausted. Add billing or use a key with available quota.",
+        )
+    raise HTTPException(status_code=503, detail=f"OpenAI request failed: {message}")
+
+
+def _is_quota_error(exc: Exception) -> bool:
+    message = str(exc)
+    return "insufficient_quota" in message or "exceeded your current quota" in message
+
+
+def _build_fallback_sms(top_dishes: list[str]) -> str:
+    if not top_dishes:
+        return "Hi! We miss serving you. Try our chef specials today and get a complimentary dessert on orders above Rs 799."
+    dishes = ", ".join(top_dishes[:2])
+    return (
+        f"Hi! Based on your recent orders of {dishes}, we have fresh specials waiting for you. "
+        "Order today and enjoy a complimentary dessert on orders above Rs 799."
+    )
+
+
 def _embedding_to_vector_literal(values: list[float]) -> str:
     return "[" + ",".join(f"{v:.8f}" for v in values) + "]"
 
@@ -123,7 +148,7 @@ def reindex_menu_embeddings(
     _ensure_embedding_schema(session)
 
     if restaurant_id:
-        rows = session.exec(
+        rows = session.execute(
             sa.text(
                 """
                 SELECT id, restaurant_id, name
@@ -135,7 +160,7 @@ def reindex_menu_embeddings(
             {"restaurant_id": str(restaurant_id)},
         ).all()
     else:
-        rows = session.exec(
+        rows = session.execute(
             sa.text(
                 """
                 SELECT id, restaurant_id, name
@@ -151,31 +176,34 @@ def reindex_menu_embeddings(
     client = _get_openai_client()
     indexed_count = 0
 
-    for row in rows:
-        embed = client.embeddings.create(model=EMBED_MODEL, input=row.name)
-        vector_literal = _embedding_to_vector_literal(embed.data[0].embedding)
+    try:
+        for row in rows:
+            embed = client.embeddings.create(model=EMBED_MODEL, input=row.name)
+            vector_literal = _embedding_to_vector_literal(embed.data[0].embedding)
 
-        session.exec(
-            sa.text(
-                """
-                INSERT INTO menu_embeddings (menu_id, restaurant_id, dish_name, embedding, updated_at)
-                VALUES (:menu_id, :restaurant_id, :dish_name, CAST(:embedding AS vector), now())
-                ON CONFLICT (menu_id)
-                DO UPDATE SET
-                    dish_name = EXCLUDED.dish_name,
-                    restaurant_id = EXCLUDED.restaurant_id,
-                    embedding = EXCLUDED.embedding,
-                    updated_at = now()
-                """
-            ),
-            {
-                "menu_id": str(row.id),
-                "restaurant_id": str(row.restaurant_id),
-                "dish_name": row.name,
-                "embedding": vector_literal,
-            },
-        )
-        indexed_count += 1
+            session.execute(
+                sa.text(
+                    """
+                    INSERT INTO menu_embeddings (menu_id, restaurant_id, dish_name, embedding, updated_at)
+                    VALUES (:menu_id, :restaurant_id, :dish_name, CAST(:embedding AS vector), now())
+                    ON CONFLICT (menu_id)
+                    DO UPDATE SET
+                        dish_name = EXCLUDED.dish_name,
+                        restaurant_id = EXCLUDED.restaurant_id,
+                        embedding = EXCLUDED.embedding,
+                        updated_at = now()
+                    """
+                ),
+                {
+                    "menu_id": str(row.id),
+                    "restaurant_id": str(row.restaurant_id),
+                    "dish_name": row.name,
+                    "embedding": vector_literal,
+                },
+            )
+            indexed_count += 1
+    except Exception as exc:
+        _raise_openai_unavailable(exc)
 
     session.commit()
     return ReindexResponse(indexed_count=indexed_count)
@@ -203,12 +231,17 @@ def semantic_search_menu(
 ):
     _ensure_embedding_schema(session)
 
+    query_vector_literal: str | None = None
     client = _get_openai_client()
-    query_embed = client.embeddings.create(model=EMBED_MODEL, input=query)
-    query_vector_literal = _embedding_to_vector_literal(query_embed.data[0].embedding)
+    try:
+        query_embed = client.embeddings.create(model=EMBED_MODEL, input=query)
+        query_vector_literal = _embedding_to_vector_literal(query_embed.data[0].embedding)
+    except Exception as exc:
+        if not _is_quota_error(exc):
+            _raise_openai_unavailable(exc)
 
-    if restaurant_id:
-        rows = session.exec(
+    if query_vector_literal is not None and restaurant_id:
+        rows = session.execute(
             sa.text(
                 """
                 SELECT
@@ -232,8 +265,8 @@ def semantic_search_menu(
                 "limit": limit,
             },
         ).all()
-    else:
-        rows = session.exec(
+    elif query_vector_literal is not None:
+        rows = session.execute(
             sa.text(
                 """
                 SELECT
@@ -252,6 +285,38 @@ def semantic_search_menu(
             ),
             {
                 "query_embedding": query_vector_literal,
+                "limit": limit,
+            },
+        ).all()
+    else:
+        rows = session.execute(
+            sa.text(
+                """
+                SELECT
+                    m.id,
+                    m.name,
+                    m.price,
+                    m.image_base64,
+                    CASE
+                        WHEN lower(m.name) = lower(:query) THEN 0.99
+                        WHEN lower(m.name) LIKE lower(:prefix_q) THEN 0.90
+                        WHEN lower(m.name) LIKE lower(:contains_q) THEN 0.75
+                        ELSE 0.50
+                    END AS similarity
+                FROM menu m
+                WHERE m.is_deleted = false
+                  AND m.is_available = true
+                  AND m.name ILIKE :contains_q
+                  AND (:restaurant_id IS NULL OR m.restaurant_id = CAST(:restaurant_id AS uuid))
+                ORDER BY similarity DESC, m.name ASC
+                LIMIT :limit
+                """
+            ),
+            {
+                "query": query,
+                "prefix_q": f"{query}%",
+                "contains_q": f"%{query}%",
+                "restaurant_id": str(restaurant_id) if restaurant_id else None,
                 "limit": limit,
             },
         ).all()
@@ -282,6 +347,17 @@ class MarketingPreviewResponse(BaseModel):
     generated_message: str
 
 
+class MarketingSendRequest(BaseModel):
+    phone: str
+
+
+class MarketingSendResponse(BaseModel):
+    phone: str
+    sent: bool
+    provider: str
+    generated_message: str
+
+
 @router.post("/marketing/preview", response_model=MarketingPreviewResponse)
 def marketing_preview(
     payload: MarketingPreviewRequest,
@@ -293,7 +369,7 @@ def marketing_preview(
             detail=f"Preview is restricted to {ALLOWED_PREVIEW_PHONE}",
         )
 
-    rows = session.exec(
+    rows = session.execute(
         sa.text(
             """
             SELECT m.name AS dish_name, o.quantity
@@ -332,19 +408,42 @@ def marketing_preview(
     )
 
     client = _get_openai_client()
-    completion = client.chat.completions.create(
-        model=PROMO_MODEL,
-        messages=[
-            {"role": "system", "content": "You write concise restaurant marketing SMS copy."},
-            {"role": "user", "content": prompt},
-        ],
-        temperature=0.7,
-    )
-    generated = completion.choices[0].message.content or ""
+    try:
+        completion = client.chat.completions.create(
+            model=PROMO_MODEL,
+            messages=[
+                {"role": "system", "content": "You write concise restaurant marketing SMS copy."},
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.7,
+        )
+        generated = completion.choices[0].message.content or ""
+    except Exception as exc:
+        if _is_quota_error(exc):
+            generated = _build_fallback_sms(top_dishes)
+        else:
+            _raise_openai_unavailable(exc)
 
     return MarketingPreviewResponse(
         phone=payload.phone,
         order_count=order_count,
         top_dishes=top_dishes,
         generated_message=generated.strip(),
+    )
+
+
+@router.post("/marketing/send", response_model=MarketingSendResponse)
+def marketing_send(
+    payload: MarketingSendRequest,
+    session: Session = Depends(get_session),
+):
+    preview = marketing_preview(MarketingPreviewRequest(phone=payload.phone), session)
+
+    # Keep sending simple for now: return simulated send success for demo workflow.
+    # Replace provider="mock" with a real SMS gateway integration when ready.
+    return MarketingSendResponse(
+        phone=preview.phone,
+        sent=True,
+        provider="mock",
+        generated_message=preview.generated_message,
     )

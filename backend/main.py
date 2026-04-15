@@ -9,12 +9,14 @@ from routes.waiter import router as waiter_router
 from routes.kitchen import router as kitchen_router
 from routes.cashier import router as cashier_router
 from routes.customer import router as customer_router
+from routes.ai import router as ai_router
 
 app = FastAPI(title="RestroOps API")
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3000", "http://localhost:5173"],
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1):\d+",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -28,6 +30,7 @@ app.include_router(waiter_router)
 app.include_router(kitchen_router)
 app.include_router(cashier_router)
 app.include_router(customer_router)
+app.include_router(ai_router)
 
 
 @app.get("/health")
