@@ -1,13 +1,27 @@
 import uuid
+from collections import Counter
 from typing import List, Optional
 
+import sqlalchemy as sa
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, field_validator
 from sqlmodel import Session, select
 
 from database import get_session
-from models import Menu, Orders, Bills
-from routes.ai import try_delete_menu_embedding, try_upsert_menu_embedding
+from models import Bills, Menu, Orders, Restaurants, Users
+from routes.ai import (
+    PROMO_MAX_CHARS,
+    PROMO_MAX_TOKENS,
+    PROMO_MODEL,
+    _build_fallback_sms,
+    _get_openai_client,
+    _is_quota_error,
+    _normalize_sms_text,
+    _raise_openai_unavailable,
+    _send_sms_via_twilio,
+    try_delete_menu_embedding,
+    try_upsert_menu_embedding,
+)
 from security import decode_access_token
 
 router = APIRouter(prefix="/manager", tags=["manager"])
@@ -23,6 +37,74 @@ def require_manager(request: Request) -> dict:
     if not payload or payload.get("role") not in ("admin", "manager"):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Manager access required")
     return payload
+
+
+def require_manager_only(request: Request) -> dict:
+    payload = require_manager(request)
+    if payload.get("role") != "manager":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Manager-only feature")
+    return payload
+
+
+def _get_manager_user(payload: dict, session: Session) -> Users:
+    user_id = payload.get("sub")
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Invalid token payload")
+
+    try:
+        manager_id = uuid.UUID(str(user_id))
+    except ValueError:
+        raise HTTPException(status_code=401, detail="Invalid user id in token")
+
+    manager = session.get(Users, manager_id)
+    if not manager:
+        raise HTTPException(status_code=401, detail="Manager account not found")
+    if not manager.restaurant_id:
+        raise HTTPException(status_code=400, detail="Manager is not assigned to a restaurant")
+
+    return manager
+
+
+def _digits_only(value: str) -> str:
+    return "".join(ch for ch in value if ch.isdigit())
+
+
+def _normalize_destination_phone(raw_phone: str) -> str:
+    """Return E.164-compatible number for Twilio send.
+
+    For this project demo, 10-digit numbers are treated as India mobile numbers.
+    """
+    digits = _digits_only(raw_phone)
+    if not digits:
+        raise HTTPException(status_code=400, detail="Phone number is required")
+
+    if digits.startswith("91") and len(digits) == 12:
+        return f"+{digits}"
+
+    if len(digits) == 10:
+        return f"+91{digits}"
+
+    if raw_phone.strip().startswith("+"):
+        return raw_phone.strip()
+
+    raise HTTPException(status_code=400, detail="Invalid phone format. Use 10-digit number or +<countrycode><number>.")
+
+
+def _phone_lookup_candidates(raw_phone: str) -> list[str]:
+    """Generate common DB representations for order-history lookup."""
+    digits = _digits_only(raw_phone)
+    if not digits:
+        return []
+
+    candidates = {raw_phone.strip(), digits}
+    if len(digits) == 10:
+        candidates.add(f"+91{digits}")
+        candidates.add(f"91{digits}")
+    if digits.startswith("91") and len(digits) == 12:
+        candidates.add(f"+{digits}")
+        candidates.add(digits[2:])
+
+    return [c for c in candidates if c]
 
 
 # ─── Schemas ──────────────────────────────────────────────────────────────────
@@ -365,3 +447,142 @@ def get_dashboard_stats(
             for r in status_rows
         ],
     }
+
+
+# ─── Manager Marketing Campaigns ─────────────────────────────────────────────
+
+class ManagerMarketingPreviewRequest(BaseModel):
+    phone: str
+
+
+class ManagerMarketingPreviewResponse(BaseModel):
+    phone: str
+    restaurant_id: str
+    restaurant_name: str
+    order_count: int
+    top_dishes: list[str]
+    generated_message: str
+    max_chars: int
+
+
+class ManagerMarketingSendRequest(BaseModel):
+    phone: str
+
+
+class ManagerMarketingSendResponse(BaseModel):
+    phone: str
+    restaurant_id: str
+    sent: bool
+    provider: str
+    generated_message: str
+
+
+def _build_manager_campaign_preview(
+    *,
+    payload: ManagerMarketingPreviewRequest,
+    session: Session,
+    auth_payload: dict,
+) -> ManagerMarketingPreviewResponse:
+    manager = _get_manager_user(auth_payload, session)
+    restaurant_id = manager.restaurant_id
+    normalized_phone = _normalize_destination_phone(payload.phone)
+    phone_candidates = _phone_lookup_candidates(payload.phone)
+
+    restaurant = session.get(Restaurants, restaurant_id)
+    restaurant_name = restaurant.name if restaurant else "your restaurant"
+
+    rows = session.execute(
+        sa.text(
+            """
+            SELECT m.name AS dish_name, o.quantity
+            FROM orders o
+            JOIN menu m ON m.id = o.menu_id
+            WHERE o.customer_ph_no = ANY(:phones)
+              AND o.restaurant_id = :restaurant_id
+            ORDER BY o.created_at DESC
+            LIMIT 100
+            """
+        ),
+        {"phones": phone_candidates, "restaurant_id": str(restaurant_id)},
+    ).all()
+
+    if not rows:
+        return ManagerMarketingPreviewResponse(
+            phone=normalized_phone,
+            restaurant_id=str(restaurant_id),
+            restaurant_name=restaurant_name,
+            order_count=0,
+            top_dishes=[],
+            generated_message=_normalize_sms_text(
+                f"Hi! We miss serving you at {restaurant_name}. Try our chef specials today and get a complimentary dessert on orders above Rs 799."
+            ),
+            max_chars=PROMO_MAX_CHARS,
+        )
+
+    dish_counter: Counter[str] = Counter()
+    order_count = len(rows)
+    for row in rows:
+        dish_counter[row.dish_name] += int(row.quantity)
+
+    top_dishes = [name for name, _ in dish_counter.most_common(3)]
+    prompt = (
+        f"Generate one short promotional SMS (max {PROMO_MAX_CHARS} chars) for a restaurant customer. "
+        f"Restaurant: {restaurant_name}. "
+        f"Recent favorite dishes: {', '.join(top_dishes)}. "
+        "Tone: friendly, direct, plain ASCII only, no emojis, include a clear call to action."
+    )
+
+    client = _get_openai_client()
+    try:
+        completion = client.chat.completions.create(
+            model=PROMO_MODEL,
+            messages=[
+                {"role": "system", "content": "You write concise restaurant marketing SMS copy."},
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.6,
+            max_completion_tokens=PROMO_MAX_TOKENS,
+        )
+        generated = _normalize_sms_text(completion.choices[0].message.content or "")
+    except Exception as exc:
+        if _is_quota_error(exc):
+            generated = _normalize_sms_text(_build_fallback_sms(top_dishes))
+        else:
+            _raise_openai_unavailable(exc)
+
+    return ManagerMarketingPreviewResponse(
+        phone=normalized_phone,
+        restaurant_id=str(restaurant_id),
+        restaurant_name=restaurant_name,
+        order_count=order_count,
+        top_dishes=top_dishes,
+        generated_message=generated,
+        max_chars=PROMO_MAX_CHARS,
+    )
+
+
+@router.post("/marketing/preview", response_model=ManagerMarketingPreviewResponse)
+def manager_marketing_preview(
+    payload: ManagerMarketingPreviewRequest,
+    session: Session = Depends(get_session),
+    auth_payload: dict = Depends(require_manager_only),
+):
+    return _build_manager_campaign_preview(payload=payload, session=session, auth_payload=auth_payload)
+
+
+@router.post("/marketing/send", response_model=ManagerMarketingSendResponse)
+def manager_marketing_send(
+    payload: ManagerMarketingSendRequest,
+    session: Session = Depends(get_session),
+    auth_payload: dict = Depends(require_manager_only),
+):
+    preview = _build_manager_campaign_preview(payload=ManagerMarketingPreviewRequest(phone=payload.phone), session=session, auth_payload=auth_payload)
+    _send_sms_via_twilio(to_phone=payload.phone, message=preview.generated_message)
+
+    return ManagerMarketingSendResponse(
+        phone=preview.phone,
+        restaurant_id=preview.restaurant_id,
+        sent=True,
+        provider="twilio",
+        generated_message=preview.generated_message,
+    )

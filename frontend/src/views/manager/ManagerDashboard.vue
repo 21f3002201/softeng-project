@@ -248,6 +248,63 @@
           </div>
         </section>
 
+        <!-- ── MARKETING CAMPAIGNS ────────────────────────────────────── -->
+        <section v-else-if="activeSectionId === 'marketing'" class="space-y-6">
+          <div class="bg-white rounded-2xl border border-gray-200 p-5 space-y-4">
+            <div>
+              <h2 class="text-base font-semibold text-gray-900">Marketing Campaign (Manager Only)</h2>
+              <p class="text-sm text-gray-500">Creates a personalized SMS using this restaurant's customer order history.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <label class="block">
+                <span class="block text-xs font-medium text-gray-600 mb-1">Customer Phone</span>
+                <input
+                  v-model="campaignPhone"
+                  type="text"
+                  placeholder="e.g. 7352075812"
+                  class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                />
+              </label>
+              <div class="text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
+                <div><span class="font-medium text-gray-700">Restaurant ID:</span> {{ restaurantId || 'N/A' }}</div>
+                <div class="mt-1"><span class="font-medium text-gray-700">Message cap:</span> {{ campaignPreview?.max_chars ?? 150 }} chars</div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button
+                @click="previewCampaign"
+                :disabled="campaignLoading"
+                class="px-4 py-2 rounded-lg border border-indigo-200 text-indigo-700 text-sm font-medium hover:bg-indigo-50 disabled:opacity-60"
+              >
+                {{ campaignLoading ? 'Generating…' : 'Preview Message' }}
+              </button>
+              <button
+                @click="sendCampaign"
+                :disabled="campaignSending || !campaignPreview"
+                class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-60"
+              >
+                {{ campaignSending ? 'Sending…' : 'Send SMS' }}
+              </button>
+            </div>
+
+            <p v-if="campaignError" class="text-sm text-red-600">{{ campaignError }}</p>
+            <p v-if="campaignSuccess" class="text-sm text-green-700">{{ campaignSuccess }}</p>
+
+            <div v-if="campaignPreview" class="rounded-xl border border-gray-200 bg-gray-50 p-4 space-y-2">
+              <div class="text-xs text-gray-500">
+                Orders used: <span class="font-medium text-gray-700">{{ campaignPreview.order_count }}</span>
+                · Restaurant: <span class="font-medium text-gray-700">{{ campaignPreview.restaurant_name }}</span>
+              </div>
+              <div class="text-xs text-gray-500" v-if="campaignPreview.top_dishes.length">
+                Top dishes: {{ campaignPreview.top_dishes.join(', ') }}
+              </div>
+              <p class="text-sm text-gray-900 whitespace-pre-wrap">{{ campaignPreview.generated_message }}</p>
+            </div>
+          </div>
+        </section>
+
         <!-- ── FALLBACK ──────────────────────────────────────────── -->
         <section v-else class="bg-white rounded-2xl border border-gray-200 p-8 text-center text-gray-400">
           Coming soon.
@@ -430,6 +487,7 @@ import { api } from '../../composables/useApi'
 const sections = [
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'menu',      label: 'Menu' },
+  { id: 'marketing', label: 'Marketing Campaigns' },
   { id: 'inventory', label: 'Inventory' },
   { id: 'staff',     label: 'Staff & Shifts' },
   { id: 'tables',    label: 'Tables & Orders' },
@@ -913,6 +971,68 @@ type Bill = {
 }
 const bills        = ref<Bill[]>([])
 const billsLoading = ref(false)
+
+type ManagerCampaignPreview = {
+  phone: string
+  restaurant_id: string
+  restaurant_name: string
+  order_count: number
+  top_dishes: string[]
+  generated_message: string
+  max_chars: number
+}
+
+const campaignPhone = ref('7352075812')
+const campaignPreview = ref<ManagerCampaignPreview | null>(null)
+const campaignLoading = ref(false)
+const campaignSending = ref(false)
+const campaignError = ref('')
+const campaignSuccess = ref('')
+
+function normalizeCampaignPhone(raw: string): string {
+  const digits = raw.replace(/\D/g, '')
+  if (digits.length === 10) return `+91${digits}`
+  if (digits.length === 12 && digits.startsWith('91')) return `+${digits}`
+  if (raw.trim().startsWith('+')) return raw.trim()
+  return raw.trim()
+}
+
+async function previewCampaign() {
+  campaignError.value = ''
+  campaignSuccess.value = ''
+  campaignLoading.value = true
+  try {
+    const phone = normalizeCampaignPhone(campaignPhone.value)
+    const { data } = await api.post<ManagerCampaignPreview>('/manager/marketing/preview', {
+      phone,
+    })
+    campaignPreview.value = data
+  } catch (e: unknown) {
+    const err = e as { response?: { data?: { detail?: string } } }
+    campaignError.value = err?.response?.data?.detail ?? 'Failed to generate campaign message.'
+    campaignPreview.value = null
+  } finally {
+    campaignLoading.value = false
+  }
+}
+
+async function sendCampaign() {
+  campaignError.value = ''
+  campaignSuccess.value = ''
+  campaignSending.value = true
+  try {
+    const phone = normalizeCampaignPhone(campaignPhone.value)
+    const { data } = await api.post('/manager/marketing/send', {
+      phone,
+    })
+    campaignSuccess.value = `Message sent successfully via ${data.provider}.`
+  } catch (e: unknown) {
+    const err = e as { response?: { data?: { detail?: string } } }
+    campaignError.value = err?.response?.data?.detail ?? 'Failed to send campaign SMS.'
+  } finally {
+    campaignSending.value = false
+  }
+}
 
 async function loadBills() {
   if (!restaurantId.value) return

@@ -1,7 +1,8 @@
 param(
     [string]$BindHost = "127.0.0.1",
     [int]$Port = 8000,
-    [switch]$KillPortOwner = $true
+    [switch]$KillPortOwner = $true,
+    [switch]$Reload = $false
 )
 
 $ErrorActionPreference = "Stop"
@@ -42,4 +43,9 @@ if (Test-Path $envFile) {
 
 Set-Location $backendDir
 Write-Host "Starting backend on http://${BindHost}:$Port" -ForegroundColor Cyan
-& $pythonExe -m uvicorn main:app --reload --host $BindHost --port $Port
+if ($Reload) {
+    & $pythonExe -m uvicorn main:app --reload --host $BindHost --port $Port
+}
+else {
+    & $pythonExe -m uvicorn main:app --host $BindHost --port $Port
+}

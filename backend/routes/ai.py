@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import math
+import re
 import hashlib
 from difflib import SequenceMatcher
 from collections import Counter
@@ -24,6 +25,8 @@ EMBED_DIM = 1536
 EMBED_PROVIDER = (config.get("EMBEDDING_PROVIDER") or os.getenv("EMBEDDING_PROVIDER") or "auto").lower()
 PROMO_MODEL = "gpt-5.4-nano"
 ALLOWED_PREVIEW_PHONE = "7352075812"
+PROMO_MAX_CHARS = int(config.get("MARKETING_SMS_MAX_CHARS") or os.getenv("MARKETING_SMS_MAX_CHARS") or 150)
+PROMO_MAX_TOKENS = int(config.get("MARKETING_SMS_MAX_TOKENS") or os.getenv("MARKETING_SMS_MAX_TOKENS") or 80)
 
 
 def _get_openai_client() -> OpenAI:
@@ -56,6 +59,17 @@ def _build_fallback_sms(top_dishes: list[str]) -> str:
         f"Hi! Based on your recent orders of {dishes}, we have fresh specials waiting for you. "
         "Order today and enjoy a complimentary dessert on orders above Rs 799."
     )
+
+
+def _normalize_sms_text(message: str) -> str:
+    # Keep SMS output single-segment friendly by forcing compact ASCII text and a hard cap.
+    ascii_message = message.encode("ascii", errors="ignore").decode("ascii")
+    compact = re.sub(r"\s+", " ", ascii_message).strip()
+    if len(compact) <= PROMO_MAX_CHARS:
+        return compact
+    if PROMO_MAX_CHARS <= 3:
+        return compact[:PROMO_MAX_CHARS]
+    return compact[: PROMO_MAX_CHARS - 3].rstrip() + "..."
 
 
 def _digits_only(value: str) -> str:
@@ -93,7 +107,8 @@ def _send_sms_via_twilio(*, to_phone: str, message: str) -> None:
         client = Client(account_sid, auth_token)
         client.messages.create(from_=from_phone, body=message, to=to_phone)
     except Exception as exc:
-        raise HTTPException(status_code=503, detail=f"SMS send failed: {exc}")
+        clean_message = re.sub(r"\x1b\[[0-9;]*m", "", str(exc))
+        raise HTTPException(status_code=503, detail=f"SMS send failed: {clean_message}")
 
 
 def _embedding_to_vector_literal(values: list[float]) -> str:
@@ -691,7 +706,7 @@ def marketing_preview(
             phone=payload.phone,
             order_count=0,
             top_dishes=[],
-            generated_message=(
+            generated_message=_normalize_sms_text(
                 "Hi! We miss serving you. Try our chef specials today and get a complimentary dessert on orders above Rs 799."
             ),
         )
@@ -704,10 +719,10 @@ def marketing_preview(
     top_dishes = [name for name, _ in dish_counter.most_common(3)]
 
     prompt = (
-        "Generate one short promotional SMS (max 220 chars) for a restaurant customer. "
+        f"Generate one short promotional SMS (max {PROMO_MAX_CHARS} chars) for a restaurant customer. "
         f"Customer phone: {payload.phone}. "
         f"Recent favorite dishes: {', '.join(top_dishes)}. "
-        "Tone: friendly, direct, no emojis, include a clear call to action."
+        "Tone: friendly, direct, plain ASCII only, no emojis, include a clear call to action."
     )
 
     client = _get_openai_client()
@@ -719,11 +734,12 @@ def marketing_preview(
                 {"role": "user", "content": prompt},
             ],
             temperature=0.7,
+            max_completion_tokens=PROMO_MAX_TOKENS,
         )
-        generated = completion.choices[0].message.content or ""
+        generated = _normalize_sms_text(completion.choices[0].message.content or "")
     except Exception as exc:
         if _is_quota_error(exc):
-            generated = _build_fallback_sms(top_dishes)
+            generated = _normalize_sms_text(_build_fallback_sms(top_dishes))
         else:
             _raise_openai_unavailable(exc)
 
@@ -731,7 +747,7 @@ def marketing_preview(
         phone=payload.phone,
         order_count=order_count,
         top_dishes=top_dishes,
-        generated_message=generated.strip(),
+        generated_message=generated,
     )
 
 
