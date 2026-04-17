@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import os
+import math
+import hashlib
 from difflib import SequenceMatcher
 from collections import Counter
 from typing import Any
@@ -18,6 +20,8 @@ from database import get_session
 router = APIRouter(prefix="/ai", tags=["ai"])
 
 EMBED_MODEL = "text-embedding-3-small"
+EMBED_DIM = 1536
+EMBED_PROVIDER = (config.get("EMBEDDING_PROVIDER") or os.getenv("EMBEDDING_PROVIDER") or "auto").lower()
 PROMO_MODEL = "gpt-5.4-nano"
 ALLOWED_PREVIEW_PHONE = "7352075812"
 
@@ -96,6 +100,55 @@ def _embedding_to_vector_literal(values: list[float]) -> str:
     return "[" + ",".join(f"{v:.8f}" for v in values) + "]"
 
 
+def _tokenize_for_local_embedding(text: str) -> list[str]:
+    cleaned = "".join(ch.lower() if ch.isalnum() else " " for ch in text)
+    return [token for token in cleaned.split() if token]
+
+
+def _local_embedding(text: str) -> list[float]:
+    # Deterministic hash embedding: free and works without external APIs.
+    vec = [0.0] * EMBED_DIM
+    tokens = _tokenize_for_local_embedding(text)
+    if not tokens:
+        tokens = ["empty"]
+
+    for token in tokens:
+        digest = hashlib.sha256(token.encode("utf-8")).digest()
+        # Project each token into a few signed dimensions.
+        for i in range(0, 32, 4):
+            chunk = digest[i : i + 4]
+            idx = int.from_bytes(chunk[:2], "big") % EMBED_DIM
+            sign = 1.0 if (chunk[2] % 2 == 0) else -1.0
+            magnitude = 1.0 + (chunk[3] / 255.0)
+            vec[idx] += sign * magnitude
+
+    norm = math.sqrt(sum(v * v for v in vec))
+    if norm == 0:
+        return vec
+    return [v / norm for v in vec]
+
+
+def _create_embedding_vector(text: str) -> tuple[list[float], str]:
+    provider = EMBED_PROVIDER
+
+    if provider == "local":
+        return _local_embedding(text), "local"
+
+    if provider in {"auto", "openai"}:
+        try:
+            client = _get_openai_client()
+            embed = client.embeddings.create(model=EMBED_MODEL, input=text)
+            return list(embed.data[0].embedding), "openai"
+        except Exception as exc:
+            if provider == "openai":
+                _raise_openai_unavailable(exc)
+            # auto mode falls back to local when quota/network/auth fails
+            return _local_embedding(text), "local"
+
+    # Unknown value: keep app functional with local mode.
+    return _local_embedding(text), "local"
+
+
 def _ensure_embedding_schema(session: Session) -> None:
     session.exec(sa.text("CREATE EXTENSION IF NOT EXISTS vector"))
     session.exec(
@@ -128,6 +181,116 @@ def _ensure_embedding_schema(session: Session) -> None:
         )
     except Exception:
         pass
+
+
+def _menu_has_embeddings_column(session: Session) -> bool:
+    result = session.execute(
+        sa.text(
+            """
+            SELECT EXISTS (
+                SELECT 1
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'menu'
+                  AND column_name = 'embeddings'
+            )
+            """
+        )
+    ).scalar_one()
+    return bool(result)
+
+
+def try_upsert_menu_embedding(
+    session: Session,
+    *,
+    menu_id: UUID,
+    restaurant_id: UUID,
+    dish_name: str,
+) -> tuple[bool, str | None]:
+    """Best-effort single-item embedding upsert used by menu CRUD flows."""
+    try:
+        _ensure_embedding_schema(session)
+        has_menu_embeddings_column = _menu_has_embeddings_column(session)
+
+        embedding_values, _provider = _create_embedding_vector(dish_name)
+        vector_literal = _embedding_to_vector_literal(embedding_values)
+
+        session.execute(
+            sa.text(
+                """
+                INSERT INTO menu_embeddings (menu_id, restaurant_id, dish_name, embedding, updated_at)
+                VALUES (:menu_id, :restaurant_id, :dish_name, CAST(:embedding AS vector), now())
+                ON CONFLICT (menu_id)
+                DO UPDATE SET
+                    dish_name = EXCLUDED.dish_name,
+                    restaurant_id = EXCLUDED.restaurant_id,
+                    embedding = EXCLUDED.embedding,
+                    updated_at = now()
+                """
+            ),
+            {
+                "menu_id": str(menu_id),
+                "restaurant_id": str(restaurant_id),
+                "dish_name": dish_name,
+                "embedding": vector_literal,
+            },
+        )
+
+        if has_menu_embeddings_column:
+            session.execute(
+                sa.text(
+                    """
+                    UPDATE menu
+                    SET embeddings = CAST(:embedding AS vector)
+                    WHERE id = CAST(:menu_id AS uuid)
+                    """
+                ),
+                {
+                    "menu_id": str(menu_id),
+                    "embedding": vector_literal,
+                },
+            )
+
+        session.commit()
+        return True, None
+    except Exception as exc:
+        session.rollback()
+        return False, str(exc)
+
+
+def try_delete_menu_embedding(session: Session, *, menu_id: UUID) -> tuple[bool, str | None]:
+    """Best-effort cleanup of embedding rows when a menu item is removed."""
+    try:
+        _ensure_embedding_schema(session)
+        has_menu_embeddings_column = _menu_has_embeddings_column(session)
+
+        session.execute(
+            sa.text(
+                """
+                DELETE FROM menu_embeddings
+                WHERE menu_id = CAST(:menu_id AS uuid)
+                """
+            ),
+            {"menu_id": str(menu_id)},
+        )
+
+        if has_menu_embeddings_column:
+            session.execute(
+                sa.text(
+                    """
+                    UPDATE menu
+                    SET embeddings = NULL
+                    WHERE id = CAST(:menu_id AS uuid)
+                    """
+                ),
+                {"menu_id": str(menu_id)},
+            )
+
+        session.commit()
+        return True, None
+    except Exception as exc:
+        session.rollback()
+        return False, str(exc)
 
 
 def _normalize_search_text(value: str) -> str:
@@ -246,6 +409,10 @@ def ai_health(
         # Shallow mode validates only key presence.
         openai_check_ok = True
 
+    details["embedding_provider"] = EMBED_PROVIDER
+    if EMBED_PROVIDER in {"auto", "local"}:
+        details["local_embedding_available"] = True
+
     return AiHealthResponse(
         database_ok=database_ok,
         openai_key_configured=openai_key_configured,
@@ -260,6 +427,7 @@ def reindex_menu_embeddings(
     session: Session = Depends(get_session),
 ):
     _ensure_embedding_schema(session)
+    has_menu_embeddings_column = _menu_has_embeddings_column(session)
 
     if restaurant_id:
         rows = session.execute(
@@ -287,13 +455,12 @@ def reindex_menu_embeddings(
     if not rows:
         return ReindexResponse(indexed_count=0)
 
-    client = _get_openai_client()
     indexed_count = 0
 
     try:
         for row in rows:
-            embed = client.embeddings.create(model=EMBED_MODEL, input=row.name)
-            vector_literal = _embedding_to_vector_literal(embed.data[0].embedding)
+            embedding_values, _provider = _create_embedding_vector(str(row.name))
+            vector_literal = _embedding_to_vector_literal(embedding_values)
 
             session.execute(
                 sa.text(
@@ -315,9 +482,26 @@ def reindex_menu_embeddings(
                     "embedding": vector_literal,
                 },
             )
+
+            if has_menu_embeddings_column:
+                session.execute(
+                    sa.text(
+                        """
+                        UPDATE menu
+                        SET embeddings = CAST(:embedding AS vector)
+                        WHERE id = CAST(:menu_id AS uuid)
+                        """
+                    ),
+                    {
+                        "menu_id": str(row.id),
+                        "embedding": vector_literal,
+                    },
+                )
             indexed_count += 1
     except Exception as exc:
-        _raise_openai_unavailable(exc)
+        if EMBED_PROVIDER == "openai":
+            _raise_openai_unavailable(exc)
+        raise HTTPException(status_code=503, detail=f"Embedding reindex failed: {exc}")
 
     session.commit()
     return ReindexResponse(indexed_count=indexed_count)
@@ -341,6 +525,7 @@ def semantic_search_menu(
     query: str = Query(..., min_length=2),
     restaurant_id: UUID | None = None,
     limit: int = Query(8, ge=1, le=30),
+    min_similarity: float = Query(0.5, ge=0.0, le=1.0),
     session: Session = Depends(get_session),
 ):
     _ensure_embedding_schema(session)
@@ -348,12 +533,11 @@ def semantic_search_menu(
     search_query = _resolve_typo_query(session, query, restaurant_id)
 
     query_vector_literal: str | None = None
-    client = _get_openai_client()
     try:
-        query_embed = client.embeddings.create(model=EMBED_MODEL, input=search_query)
-        query_vector_literal = _embedding_to_vector_literal(query_embed.data[0].embedding)
+        query_vector, _provider = _create_embedding_vector(search_query)
+        query_vector_literal = _embedding_to_vector_literal(query_vector)
     except Exception as exc:
-        if not _is_quota_error(exc):
+        if EMBED_PROVIDER == "openai":
             _raise_openai_unavailable(exc)
 
     if query_vector_literal is not None and restaurant_id:
@@ -437,18 +621,21 @@ def semantic_search_menu(
             },
         ).all()
 
+    filtered_results = [
+        SemanticDish(
+            id=str(row.id),
+            name=row.name,
+            price=float(row.price),
+            image_base64=row.image_base64,
+            similarity=float(row.similarity),
+        )
+        for row in rows
+        if float(row.similarity) > min_similarity
+    ]
+
     return SemanticSearchResponse(
         query=query,
-        results=[
-            SemanticDish(
-                id=str(row.id),
-                name=row.name,
-                price=float(row.price),
-                image_base64=row.image_base64,
-                similarity=float(row.similarity),
-            )
-            for row in rows
-        ],
+        results=filtered_results,
     )
 
 

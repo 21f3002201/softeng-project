@@ -214,7 +214,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import AdminTopbar from '../../components/admin/AdminTopbar.vue'
 import { api } from '../../composables/useApi'
 import { useAuthStore } from '../../stores/auth'
@@ -225,7 +225,14 @@ const userName     = computed(() => auth.name ?? 'Waiter')
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 type WaiterTable  = { id: string; seats: number; status: 'EMPTY' | 'OCCUPIED' | 'BILL_REQUESTED' }
-type MenuItem     = { id: string; name: string; description: string | null; price: number; image_base64: string }
+type MenuItem     = {
+  id: string
+  name: string
+  description: string | null
+  price: number
+  image_base64: string
+  similarity?: number
+}
 type CartItem     = MenuItem & { quantity: number }
 type ActiveOrder  = {
   id: string; menu_id: string; menu_name: string; price: number
@@ -302,11 +309,84 @@ function backToTables() {
 const menuItems   = ref<MenuItem[]>([])
 const menuLoading = ref(false)
 const menuSearch  = ref('')
+const semanticResults = ref<MenuItem[]>([])
+const semanticLoading = ref(false)
+const semanticError = ref('')
+let semanticSearchTimer: ReturnType<typeof setTimeout> | null = null
 
-const filteredMenu = computed(() => {
+type SemanticSearchDish = {
+  id: string
+  name: string
+  price: number
+  image_base64: string | null
+  similarity: number
+}
+
+type SemanticSearchResponse = {
+  query: string
+  results: SemanticSearchDish[]
+}
+
+const localFilteredMenu = computed(() => {
   const q = menuSearch.value.trim().toLowerCase()
   if (!q) return menuItems.value
   return menuItems.value.filter((i) => i.name.toLowerCase().includes(q))
+})
+
+const filteredMenu = computed(() => {
+  const q = menuSearch.value.trim()
+  if (q.length < 2) return localFilteredMenu.value
+  if (semanticError.value || semanticResults.value.length === 0) return localFilteredMenu.value
+  return semanticResults.value
+})
+
+async function runSemanticSearch(query: string) {
+  semanticLoading.value = true
+  semanticError.value = ''
+  try {
+    const { data } = await api.get<SemanticSearchResponse>('/ai/semantic/search', {
+      params: {
+        query,
+        restaurant_id: restaurantId || undefined,
+        limit: 20,
+        min_similarity: 0.5,
+      },
+    })
+
+    const byId = new Map(menuItems.value.map((item) => [item.id, item]))
+    semanticResults.value = data.results.map((row) => {
+      const existing = byId.get(row.id)
+      return {
+        id: row.id,
+        name: row.name,
+        description: existing?.description ?? null,
+        price: row.price,
+        image_base64: row.image_base64 ?? existing?.image_base64 ?? '',
+        similarity: row.similarity,
+      }
+    })
+  } catch {
+    semanticError.value = 'Semantic search unavailable right now'
+    semanticResults.value = []
+  } finally {
+    semanticLoading.value = false
+  }
+}
+
+watch(menuSearch, (value) => {
+  const query = value.trim()
+  if (semanticSearchTimer) clearTimeout(semanticSearchTimer)
+
+  if (query.length < 2) {
+    semanticResults.value = []
+    semanticError.value = ''
+    semanticLoading.value = false
+    return
+  }
+
+  semanticSearchTimer = setTimeout(() => {
+    runSemanticSearch(query)
+  }, 350)
 })
 
 async function loadMenu() {
@@ -439,4 +519,8 @@ function orderStatusClass(s: string) {
 }
 
 onMounted(loadTables)
+
+onUnmounted(() => {
+  if (semanticSearchTimer) clearTimeout(semanticSearchTimer)
+})
 </script>

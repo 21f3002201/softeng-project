@@ -10,12 +10,18 @@
           <div class="text-xs text-gray-500">Takeaway • {{ customerPhone }}</div>
         </div>
       </div>
-      <!-- Cart badge -->
-      <button v-if="activeView === 'menu' && cart.length > 0" @click="activeView = 'cart'"
-        class="relative shrink-0 px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-sm font-medium flex items-center gap-2">
-        🛒 <span>{{ cartCount }}</span>
-        <span class="text-xs opacity-80">₹{{ cartTotal.toFixed(0) }}</span>
-      </button>
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Cart badge -->
+        <button v-if="activeView === 'menu' && cart.length > 0" @click="activeView = 'cart'"
+          class="relative shrink-0 px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-sm font-medium flex items-center gap-2">
+          🛒 <span>{{ cartCount }}</span>
+          <span class="text-xs opacity-80">₹{{ cartTotal.toFixed(0) }}</span>
+        </button>
+        <button type="button" @click="exitCustomerSession"
+          class="px-3 py-1.5 rounded-xl border border-gray-300 bg-white text-gray-700 text-sm font-medium hover:bg-gray-50 transition">
+          Exit
+        </button>
+      </div>
     </header>
 
     <main class="max-w-2xl mx-auto px-4 py-5 space-y-5">
@@ -271,7 +277,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../../composables/useApi'
 
@@ -288,7 +294,7 @@ type View = 'menu' | 'cart' | 'tracking' | 'payment' | 'done'
 const activeView = ref<View>('menu')
 
 // ── Types ─────────────────────────────────────────────────────────────────────
-type MenuItem   = { id: string; name: string; description: string | null; price: number; image_base64: string }
+type MenuItem   = { id: string; name: string; description: string | null; price: number; image_base64: string; similarity?: number }
 type CartItem   = MenuItem & { quantity: number }
 type OrderItem  = { order_id: string; name: string; quantity: number; price: number; amount: number; status: string }
 type OrderStatusResponse = {
@@ -300,11 +306,68 @@ type OrderStatusResponse = {
 const menuItems   = ref<MenuItem[]>([])
 const menuLoading = ref(true)
 const menuSearch  = ref('')
+const semanticResults = ref<MenuItem[]>([])
+const semanticLoading = ref(false)
+const semanticError = ref('')
+let semanticSearchTimer: ReturnType<typeof setTimeout> | null = null
 
-const filteredMenu = computed(() => {
+type SemanticSearchDish = {
+  id: string
+  name: string
+  price: number
+  image_base64: string | null
+  similarity: number
+}
+
+type SemanticSearchResponse = {
+  query: string
+  results: SemanticSearchDish[]
+}
+
+async function runSemanticSearch(query: string) {
+  semanticLoading.value = true
+  semanticError.value = ''
+  try {
+    const { data } = await api.get<SemanticSearchResponse>('/ai/semantic/search', {
+      params: {
+        query,
+        restaurant_id: restaurantId.value || undefined,
+        limit: 20,
+        min_similarity: 0.5,
+      },
+    })
+
+    const byId = new Map(menuItems.value.map((item) => [item.id, item]))
+    semanticResults.value = data.results.map((row) => {
+      const existing = byId.get(row.id)
+      return {
+        id: row.id,
+        name: row.name,
+        description: existing?.description ?? null,
+        price: row.price,
+        image_base64: row.image_base64 ?? existing?.image_base64 ?? '',
+        similarity: row.similarity,
+      }
+    })
+  } catch {
+    semanticError.value = 'Semantic search unavailable right now'
+    semanticResults.value = []
+  } finally {
+    semanticLoading.value = false
+  }
+}
+
+const localFilteredMenu = computed(() => {
   const q = menuSearch.value.trim().toLowerCase()
   if (!q) return menuItems.value
   return menuItems.value.filter((i) => i.name.toLowerCase().includes(q))
+})
+
+const filteredMenu = computed(() => {
+  const q = menuSearch.value.trim()
+  if (q.length < 2) return localFilteredMenu.value
+  if (semanticError.value || semanticResults.value.length === 0) return localFilteredMenu.value
+  return semanticResults.value
 })
 
 async function loadMenu() {
@@ -477,16 +540,54 @@ function itemStatusClass(s: string) {
   return map[s] ?? 'bg-gray-100 text-gray-500'
 }
 
-function startOver() {
-  orderGroupId.value    = null
-  orderStatus.value     = null
-  overallStatus.value   = 'pending'
-  feedbackRating.value  = 0
+function resetCustomerSessionState() {
+  stopPolling()
+  cart.value = []
+  orderError.value = ''
+  orderSubmitting.value = false
+  orderGroupId.value = null
+  orderStatus.value = null
+  overallStatus.value = 'pending'
+  feedbackRating.value = 0
   feedbackComment.value = ''
   selectedPayment.value = null
-  activeView.value      = 'menu'
+  paying.value = false
+  payError.value = ''
+  menuSearch.value = ''
+  semanticResults.value = []
+  semanticError.value = ''
+  semanticLoading.value = false
+  activeView.value = 'menu'
 }
 
+function exitCustomerSession() {
+  resetCustomerSessionState()
+  router.push('/')
+}
+
+function startOver() {
+  resetCustomerSessionState()
+}
+
+watch(menuSearch, (value) => {
+  const query = value.trim()
+  if (semanticSearchTimer) clearTimeout(semanticSearchTimer)
+
+  if (query.length < 2) {
+    semanticResults.value = []
+    semanticError.value = ''
+    semanticLoading.value = false
+    return
+  }
+
+  semanticSearchTimer = setTimeout(() => {
+    runSemanticSearch(query)
+  }, 350)
+})
+
 onMounted(loadMenu)
-onUnmounted(stopPolling)
+onUnmounted(() => {
+  stopPolling()
+  if (semanticSearchTimer) clearTimeout(semanticSearchTimer)
+})
 </script>

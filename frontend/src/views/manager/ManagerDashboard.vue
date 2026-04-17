@@ -415,7 +415,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, reactive, watch, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, reactive, watch, nextTick } from 'vue'
 import { Chart, registerables } from 'chart.js'
 Chart.register(...registerables)
 import AdminSidebar from '../../components/admin/AdminSidebar.vue'
@@ -454,12 +454,17 @@ type MenuItem = {
   image_base64: string
   is_deleted: boolean
   raw_materials: RawMaterial[] | null
+  similarity?: number
 }
 
 // ── Menu state ────────────────────────────────────────────────────────────────
 const menuItems   = ref<MenuItem[]>([])
 const menuLoading = ref(false)
 const menuQuery   = ref('')
+const semanticResults = ref<MenuItem[]>([])
+const semanticLoading = ref(false)
+const semanticError = ref('')
+let semanticSearchTimer: ReturnType<typeof setTimeout> | null = null
 const showUnavailable = ref(true)
 
 type VegFilterVal = 'all' | 'veg' | 'nonveg'
@@ -473,11 +478,84 @@ const vegFilters = [
 // NOTE: your schema has no is_veg column yet.
 // These filter buttons will be functional once you add it to the DB.
 // For now vegFilter only affects "all" (no-op for veg/nonveg).
-const filteredItems = computed(() => {
+const localFilteredItems = computed(() => {
   const q = menuQuery.value.trim().toLowerCase()
   return menuItems.value
     .filter((i) => showUnavailable.value ? true : i.is_available)
     .filter((i) => (q ? i.name.toLowerCase().includes(q) : true))
+})
+
+const filteredItems = computed(() => {
+  const q = menuQuery.value.trim()
+  if (q.length < 2) return localFilteredItems.value
+  if (semanticError.value || semanticResults.value.length === 0) return localFilteredItems.value
+  return semanticResults.value.filter((i) => (showUnavailable.value ? true : i.is_available))
+})
+
+type SemanticSearchDish = {
+  id: string
+  name: string
+  price: number
+  image_base64: string | null
+  similarity: number
+}
+
+type SemanticSearchResponse = {
+  query: string
+  results: SemanticSearchDish[]
+}
+
+async function runSemanticSearch(query: string) {
+  semanticLoading.value = true
+  semanticError.value = ''
+  try {
+    const { data } = await api.get<SemanticSearchResponse>('/ai/semantic/search', {
+      params: {
+        query,
+        restaurant_id: restaurantId.value || undefined,
+        limit: 30,
+        min_similarity: 0.5,
+      },
+    })
+
+    const byId = new Map(menuItems.value.map((item) => [item.id, item]))
+    semanticResults.value = data.results.map((row) => {
+      const existing = byId.get(row.id)
+      return {
+        id: row.id,
+        restaurant_id: existing?.restaurant_id ?? restaurantId.value,
+        name: row.name,
+        description: existing?.description ?? null,
+        price: row.price,
+        is_available: existing?.is_available ?? true,
+        image_base64: row.image_base64 ?? existing?.image_base64 ?? '',
+        is_deleted: existing?.is_deleted ?? false,
+        raw_materials: existing?.raw_materials ?? null,
+        similarity: row.similarity,
+      }
+    })
+  } catch {
+    semanticError.value = 'Semantic search unavailable right now'
+    semanticResults.value = []
+  } finally {
+    semanticLoading.value = false
+  }
+}
+
+watch(menuQuery, (value) => {
+  const query = value.trim()
+  if (semanticSearchTimer) clearTimeout(semanticSearchTimer)
+
+  if (query.length < 2) {
+    semanticResults.value = []
+    semanticError.value = ''
+    semanticLoading.value = false
+    return
+  }
+
+  semanticSearchTimer = setTimeout(() => {
+    runSemanticSearch(query)
+  }, 350)
 })
 
 const summaryCards = computed(() => [
@@ -863,4 +941,11 @@ watch(dashLoading, async (loading) => {
 })
 
 onMounted(() => { loadMenu(); loadDashboard() })
+
+onUnmounted(() => {
+  if (semanticSearchTimer) clearTimeout(semanticSearchTimer)
+  lineChart?.destroy()
+  statusChart?.destroy()
+  topItemsChart?.destroy()
+})
 </script>

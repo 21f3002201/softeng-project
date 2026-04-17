@@ -7,6 +7,7 @@ from sqlmodel import Session, select
 
 from database import get_session
 from models import Menu, Orders, Bills
+from routes.ai import try_delete_menu_embedding, try_upsert_menu_embedding
 from security import decode_access_token
 
 router = APIRouter(prefix="/manager", tags=["manager"])
@@ -115,6 +116,15 @@ def create_menu_item(
     session.add(item)
     session.commit()
     session.refresh(item)
+
+    # Best-effort incremental indexing: do not block menu creation on quota/errors.
+    try_upsert_menu_embedding(
+        session,
+        menu_id=item.id,
+        restaurant_id=item.restaurant_id,
+        dish_name=item.name,
+    )
+
     return item
 
 
@@ -144,6 +154,16 @@ def update_menu_item(
     session.add(item)
     session.commit()
     session.refresh(item)
+
+    # Re-embed only when dish name changes, since embeddings are name-based.
+    if "name" in update_data:
+        try_upsert_menu_embedding(
+            session,
+            menu_id=item.id,
+            restaurant_id=item.restaurant_id,
+            dish_name=item.name,
+        )
+
     return item
 
 
@@ -161,6 +181,9 @@ def delete_menu_item(
     item.is_deleted = True
     session.add(item)
     session.commit()
+
+    # Keep vector store in sync after soft-delete.
+    try_delete_menu_embedding(session, menu_id=item.id)
 
 
 @router.patch("/menu/{item_id}/toggle-availability")

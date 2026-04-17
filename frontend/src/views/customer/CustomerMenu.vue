@@ -70,6 +70,12 @@
               <p v-if="semanticError" class="text-xs text-amber-600 mt-1">
                 {{ semanticError }}. Showing normal search results.
               </p>
+              <p v-if="semanticFallbackMode" class="text-xs text-amber-600 mt-1">
+                Embedding mode is unavailable right now; using fallback text search.
+              </p>
+              <p v-if="menuLoadError" class="text-xs text-rose-600 mt-1">
+                {{ menuLoadError }}
+              </p>
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
@@ -159,7 +165,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue"
+import { computed, onMounted, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import { api } from "../../composables/useApi"
 import { useCart } from "../../stores/cart"
@@ -192,33 +198,34 @@ type SemanticSearchResponse = {
   results: SemanticSearchDish[]
 }
 
+type BackendMenuDish = {
+  id: string
+  name: string
+  price: number
+}
+
+type AiHealthResponse = {
+  openai_check_ok: boolean
+}
+
 const route = useRoute()
 const router = useRouter()
 const cart = useCart()
 
 const tableNumber = computed(() => route.query.table)
 
-const categories = ref<Category[]>([
-  { id: "starters", name: "Starters" },
-  { id: "main", name: "Main Course" },
-  { id: "tandoori", name: "Tandoori" },
-  { id: "bread", name: "Bread/Roti" },
-  { id: "mocktails", name: "Mock tails" },
-  { id: "desserts", name: "Deserts" },
-])
+const categories = ref<Category[]>([{ id: "all", name: "All Dishes" }])
 
-const dishes = ref<Dish[]>([
-  { id: "dish-001", name: "Paneer Tikka", categoryId: "starters", isVeg: true, price: 289 },
-  { id: "dish-002", name: "Chicken Tandoori", categoryId: "tandoori", isVeg: false, price: 399 },
-  { id: "dish-003", name: "Veg Biryani", categoryId: "main", isVeg: true, price: 319 },
-])
+const dishes = ref<Dish[]>([])
 
-const selectedCategoryId = ref<string>(categories.value[0]?.id ?? "starters")
+const selectedCategoryId = ref<string>(categories.value[0]?.id ?? "all")
 const vegFilter = ref<VegFilter>("all")
 const menuQuery = ref("")
 const semanticResults = ref<Dish[]>([])
 const semanticLoading = ref(false)
 const semanticError = ref("")
+const menuLoadError = ref("")
+const semanticFallbackMode = ref(false)
 const restaurantId = localStorage.getItem("restaurant_id")
 let semanticSearchTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -230,7 +237,7 @@ const filteredDishes = computed(() => {
   const q = menuQuery.value.trim().toLowerCase()
 
   return dishes.value
-    .filter((d) => d.categoryId === selectedCategoryId.value)
+    .filter((d) => selectedCategoryId.value === "all" || d.categoryId === selectedCategoryId.value)
     .filter((d) => {
       if (vegFilter.value === "all") return true
       if (vegFilter.value === "veg") return d.isVeg
@@ -279,6 +286,45 @@ async function runSemanticSearch(query: string) {
   }
 }
 
+async function loadMenuFromBackend() {
+  if (!restaurantId) {
+    menuLoadError.value = "Restaurant is not selected. Please open menu via restaurant QR link."
+    dishes.value = []
+    return
+  }
+
+  menuLoadError.value = ""
+  try {
+    const { data } = await api.get<BackendMenuDish[]>(`/customer/menu/${restaurantId}`)
+    dishes.value = data.map((row) => ({
+      id: row.id,
+      name: row.name,
+      categoryId: "all",
+      isVeg: null,
+      price: Number(row.price),
+    }))
+  } catch {
+    menuLoadError.value = "Unable to load menu from backend right now."
+    dishes.value = []
+  }
+}
+
+async function checkSemanticMode() {
+  try {
+    const { data } = await api.get<AiHealthResponse>("/ai/health", {
+      params: { deep_openai_check: true },
+    })
+    semanticFallbackMode.value = !data.openai_check_ok
+  } catch {
+    semanticFallbackMode.value = false
+  }
+}
+
+onMounted(async () => {
+  await loadMenuFromBackend()
+  await checkSemanticMode()
+})
+
 watch(menuQuery, (value) => {
   const query = value.trim()
   if (semanticSearchTimer) clearTimeout(semanticSearchTimer)
@@ -296,6 +342,7 @@ watch(menuQuery, (value) => {
 })
 
 function dishCount(categoryId: string) {
+  if (categoryId === "all") return dishes.value.length
   return dishes.value.filter((d) => d.categoryId === categoryId).length
 }
 </script>
