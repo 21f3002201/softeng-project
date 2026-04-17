@@ -75,6 +75,7 @@ TWILIO_FROM_PHONE=+1234567890
 - One-command demo launcher: `./scripts/start-demo.ps1`
   - Starts backend + frontend, opens the browser, and runs the marketing preview automatically.
   - Add `-SendSms` if you want the script to also send the one demo SMS.
+- Windows shortcut: `start-demo.bat`
 
 ## Frontend
 ### Prerequisites
