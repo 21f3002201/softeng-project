@@ -72,6 +72,9 @@ TWILIO_FROM_PHONE=+1234567890
 #### Demo Flow / Presentation Notes
 - See [docs/presentation-notes.md](docs/presentation-notes.md) for a short step-by-step demo script.
 - Suggested order: manager marketing campaign first, then customer semantic search.
+- One-command demo launcher: `./scripts/start-demo.ps1`
+  - Starts backend + frontend, opens the browser, and runs the marketing preview automatically.
+  - Add `-SendSms` if you want the script to also send the one demo SMS.
 
 ## Frontend
 ### Prerequisites
