@@ -69,6 +69,10 @@ TWILIO_FROM_PHONE=+1234567890
   - Sends real SMS via Twilio
   - Requires Twilio credentials in `.env`
 
+#### Demo Flow / Presentation Notes
+- See [docs/presentation-notes.md](docs/presentation-notes.md) for a short step-by-step demo script.
+- Suggested order: manager marketing campaign first, then customer semantic search.
+
 ## Frontend
 ### Prerequisites
 
