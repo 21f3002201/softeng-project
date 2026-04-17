@@ -34,16 +34,17 @@ TWILIO_FROM_PHONE=+1234567890
 ### Install and Run
 - Install dependencies: `uv sync`
 - **Easy startup** (recommended): `.\scripts\start-backend.ps1`
-  - Or specify a different port: `.\scripts\start-backend.ps1 -Port 8001`
+  - Runs on `http://127.0.0.1:8001` by default to match the frontend API base URL
+  - Or specify a different port: `.\scripts\start-backend.ps1 -Port 8000`
 - **Manual startup**: `uv run fastapi dev main.py`
-- Backend will run on `http://127.0.0.1:8000`
-- API docs: `http://127.0.0.1:8000/docs` (Swagger UI)
+- Backend will run on `http://127.0.0.1:8001`
+- API docs: `http://127.0.0.1:8001/docs` (Swagger UI)
 
 ### AI Features
 
 #### Health Check
-- Check backend readiness: `GET http://127.0.0.1:8000/ai/health`
-- Deep OpenAI check (requires quota): `GET http://127.0.0.1:8000/ai/health?deep_openai_check=true`
+- Check backend readiness: `GET http://127.0.0.1:8001/ai/health`
+- Deep OpenAI check (requires quota): `GET http://127.0.0.1:8001/ai/health?deep_openai_check=true`
 
 #### Semantic Search
 - **Reindex menu dishes** (PowerShell):
