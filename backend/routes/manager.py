@@ -11,6 +11,7 @@ from database import get_session
 from models import Bills, Menu, Orders, Restaurants, Users
 from routes.ai import (
     PROMO_MAX_CHARS,
+    PROMO_MAX_WORDS,
     PROMO_MAX_TOKENS,
     PROMO_MODEL,
     _build_fallback_sms,
@@ -18,6 +19,7 @@ from routes.ai import (
     _is_quota_error,
     _normalize_sms_text,
     _raise_openai_unavailable,
+    _rewrite_sms_to_word_limit,
     _send_sms_via_twilio,
     try_delete_menu_embedding,
     try_upsert_menu_embedding,
@@ -526,7 +528,7 @@ def _build_manager_campaign_preview(
 
     top_dishes = [name for name, _ in dish_counter.most_common(3)]
     prompt = (
-        f"Generate one short promotional SMS (max {PROMO_MAX_CHARS} chars) for a restaurant customer. "
+        f"Generate one short promotional SMS (max {PROMO_MAX_WORDS} words, max {PROMO_MAX_CHARS} chars) for a restaurant customer. "
         f"Restaurant: {restaurant_name}. "
         f"Recent favorite dishes: {', '.join(top_dishes)}. "
         "Tone: friendly, direct, plain ASCII only, no emojis, include a clear call to action."
@@ -543,7 +545,10 @@ def _build_manager_campaign_preview(
             temperature=0.6,
             max_completion_tokens=PROMO_MAX_TOKENS,
         )
-        generated = _normalize_sms_text(completion.choices[0].message.content or "")
+        generated_raw = completion.choices[0].message.content or ""
+        generated = _normalize_sms_text(
+            _rewrite_sms_to_word_limit(client=client, message=generated_raw)
+        )
     except Exception as exc:
         if _is_quota_error(exc):
             generated = _normalize_sms_text(_build_fallback_sms(top_dishes))
@@ -576,8 +581,12 @@ def manager_marketing_send(
     session: Session = Depends(get_session),
     auth_payload: dict = Depends(require_manager_only),
 ):
-    preview = _build_manager_campaign_preview(payload=ManagerMarketingPreviewRequest(phone=payload.phone), session=session, auth_payload=auth_payload)
-    _send_sms_via_twilio(to_phone=payload.phone, message=preview.generated_message)
+    preview = _build_manager_campaign_preview(
+        payload=ManagerMarketingPreviewRequest(phone=payload.phone),
+        session=session,
+        auth_payload=auth_payload,
+    )
+    _send_sms_via_twilio(to_phone=preview.phone, message=preview.generated_message)
 
     return ManagerMarketingSendResponse(
         phone=preview.phone,

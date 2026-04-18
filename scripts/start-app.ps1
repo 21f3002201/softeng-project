@@ -2,8 +2,8 @@ param(
     [string]$BindHost = "127.0.0.1",
     [int]$BackendPort = 8001,
     [int]$FrontendPort = 5173,
-    [string]$Phone = "7352075812",
-    [switch]$SendSms
+    [bool]$KillPortOwner = $true,
+    [switch]$OpenBrowser = $true
 )
 
 $ErrorActionPreference = "Stop"
@@ -40,25 +40,36 @@ function Stop-PortOwner {
     }
 }
 
-Stop-PortOwner -Port $BackendPort
-Stop-PortOwner -Port $FrontendPort
+if ($KillPortOwner) {
+    Stop-PortOwner -Port $BackendPort
+    Stop-PortOwner -Port $FrontendPort
+}
+
+$envFile = Join-Path $backendDir ".env"
+if (Test-Path $envFile) {
+    Get-Content $envFile | ForEach-Object {
+        if ($_ -match '^\s*#' -or $_ -notmatch '=') { return }
+        $parts = $_ -split '=', 2
+        $name = $parts[0].Trim()
+        $value = $parts[1].Trim()
+        if ($name) {
+            Set-Item -Path "Env:$name" -Value $value
+        }
+    }
+}
 
 Write-Host "Starting backend on http://${BindHost}:$BackendPort" -ForegroundColor Cyan
-$backendArgs = @(
+Start-Process -FilePath $pythonExe -ArgumentList @(
+    "-m", "uvicorn", "main:app", "--host", $BindHost, "--port", $BackendPort.ToString()
+) -WorkingDirectory $backendDir | Out-Null
+
+Write-Host "Starting frontend on http://localhost:$FrontendPort" -ForegroundColor Cyan
+$frontendCommand = "Set-Location '$frontendDir'; & '$($npmCmd.Source)' run dev"
+Start-Process -FilePath "powershell" -ArgumentList @(
     "-NoProfile",
     "-ExecutionPolicy", "Bypass",
-    "-File", (Join-Path $repoRoot "scripts\start-backend.ps1"),
-    "-BindHost", $BindHost,
-    "-Port", $BackendPort.ToString(),
-    "-KillPortOwner", "`$true"
-)
-Start-Process -FilePath "powershell" -ArgumentList $backendArgs -WorkingDirectory $repoRoot | Out-Null
-
-Write-Host "Starting frontend on http://${BindHost}:$FrontendPort" -ForegroundColor Cyan
-$frontendArgs = @(
-    "run", "dev", "--", "--host", $BindHost, "--port", $FrontendPort.ToString()
-)
-Start-Process -FilePath $npmCmd.Source -ArgumentList $frontendArgs -WorkingDirectory $frontendDir | Out-Null
+    "-Command", $frontendCommand
+) -WorkingDirectory $repoRoot | Out-Null
 
 Write-Host "Waiting for services to become ready..." -ForegroundColor Yellow
 for ($i = 0; $i -lt 30; $i++) {
@@ -69,7 +80,7 @@ for ($i = 0; $i -lt 30; $i++) {
         $backendReady = $true
     } catch { }
     try {
-        Invoke-WebRequest -Uri "http://${BindHost}:$FrontendPort" -TimeoutSec 2 | Out-Null
+        Invoke-WebRequest -Uri "http://localhost:$FrontendPort" -TimeoutSec 2 -UseBasicParsing | Out-Null
         $frontendReady = $true
     } catch { }
 
@@ -80,18 +91,20 @@ for ($i = 0; $i -lt 30; $i++) {
     Start-Sleep -Seconds 1
 }
 
-Write-Host "Opening browser..." -ForegroundColor Cyan
-Start-Process "http://${BindHost}:$FrontendPort"
-
-Write-Host "Running marketing preview..." -ForegroundColor Cyan
-$testArgs = @(
-    "-File", (Join-Path $repoRoot "scripts\test-marketing-campaign.ps1"),
-    "-BackendUrl", "http://${BindHost}:$BackendPort",
-    "-Phone", $Phone
-)
-if ($SendSms) {
-    $testArgs += "-SendSms"
+if (-not ($backendReady -and $frontendReady)) {
+    throw "Startup check failed. BackendReady=$backendReady FrontendReady=$frontendReady"
 }
-Start-Process -FilePath "powershell" -ArgumentList @("-NoProfile", "-ExecutionPolicy", "Bypass") + $testArgs -WorkingDirectory $repoRoot -Wait
 
-Write-Host "Demo environment is running." -ForegroundColor Green
+$frontendUrl = "http://localhost:$FrontendPort"
+$backendUrl = "http://${BindHost}:$BackendPort"
+$docsUrl = "http://${BindHost}:$BackendPort/docs"
+
+Write-Host "" 
+Write-Host "App is running:" -ForegroundColor Green
+Write-Host "Frontend: $frontendUrl" -ForegroundColor Green
+Write-Host "Backend:  $backendUrl" -ForegroundColor Green
+Write-Host "Docs:     $docsUrl" -ForegroundColor Green
+
+if ($OpenBrowser) {
+    Start-Process $frontendUrl
+}

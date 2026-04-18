@@ -27,6 +27,7 @@ PROMO_MODEL = "gpt-5.4-nano"
 ALLOWED_PREVIEW_PHONE = "7352075812"
 PROMO_MAX_CHARS = int(config.get("MARKETING_SMS_MAX_CHARS") or os.getenv("MARKETING_SMS_MAX_CHARS") or 150)
 PROMO_MAX_TOKENS = int(config.get("MARKETING_SMS_MAX_TOKENS") or os.getenv("MARKETING_SMS_MAX_TOKENS") or 80)
+PROMO_MAX_WORDS = int(config.get("MARKETING_SMS_MAX_WORDS") or os.getenv("MARKETING_SMS_MAX_WORDS") or 20)
 
 
 def _get_openai_client() -> OpenAI:
@@ -65,11 +66,51 @@ def _normalize_sms_text(message: str) -> str:
     # Keep SMS output single-segment friendly by forcing compact ASCII text and a hard cap.
     ascii_message = message.encode("ascii", errors="ignore").decode("ascii")
     compact = re.sub(r"\s+", " ", ascii_message).strip()
+
+    # Enforce a hard word budget first so large generations cannot burn quota.
+    if PROMO_MAX_WORDS > 0:
+        words = compact.split(" ") if compact else []
+        if len(words) > PROMO_MAX_WORDS:
+            compact = " ".join(words[:PROMO_MAX_WORDS]).rstrip(".,;:!?") + "..."
+
     if len(compact) <= PROMO_MAX_CHARS:
         return compact
     if PROMO_MAX_CHARS <= 3:
         return compact[:PROMO_MAX_CHARS]
     return compact[: PROMO_MAX_CHARS - 3].rstrip() + "..."
+
+
+def _count_words(message: str) -> int:
+    normalized = re.sub(r"\s+", " ", message).strip()
+    if not normalized:
+        return 0
+    return len(normalized.split(" "))
+
+
+def _rewrite_sms_to_word_limit(*, client: OpenAI, message: str) -> str:
+    """Best-effort single rewrite pass to keep full meaning within configured word cap."""
+    if PROMO_MAX_WORDS <= 0 or _count_words(message) <= PROMO_MAX_WORDS:
+        return message
+
+    prompt = (
+        f"Rewrite this SMS into one complete sentence with at most {PROMO_MAX_WORDS} words. "
+        "Keep intent and call-to-action. Use plain ASCII only. No emojis. "
+        f"Original SMS: {message}"
+    )
+    try:
+        completion = client.chat.completions.create(
+            model=PROMO_MODEL,
+            messages=[
+                {"role": "system", "content": "You rewrite restaurant SMS copy under strict word limits."},
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.2,
+            max_completion_tokens=min(PROMO_MAX_TOKENS, 40),
+        )
+        rewritten = completion.choices[0].message.content or ""
+        return rewritten.strip() or message
+    except Exception:
+        return message
 
 
 def _digits_only(value: str) -> str:
@@ -719,7 +760,7 @@ def marketing_preview(
     top_dishes = [name for name, _ in dish_counter.most_common(3)]
 
     prompt = (
-        f"Generate one short promotional SMS (max {PROMO_MAX_CHARS} chars) for a restaurant customer. "
+        f"Generate one short promotional SMS (max {PROMO_MAX_WORDS} words, max {PROMO_MAX_CHARS} chars) for a restaurant customer. "
         f"Customer phone: {payload.phone}. "
         f"Recent favorite dishes: {', '.join(top_dishes)}. "
         "Tone: friendly, direct, plain ASCII only, no emojis, include a clear call to action."
@@ -736,7 +777,10 @@ def marketing_preview(
             temperature=0.7,
             max_completion_tokens=PROMO_MAX_TOKENS,
         )
-        generated = _normalize_sms_text(completion.choices[0].message.content or "")
+        generated_raw = completion.choices[0].message.content or ""
+        generated = _normalize_sms_text(
+            _rewrite_sms_to_word_limit(client=client, message=generated_raw)
+        )
     except Exception as exc:
         if _is_quota_error(exc):
             generated = _normalize_sms_text(_build_fallback_sms(top_dishes))

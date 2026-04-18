@@ -29,16 +29,23 @@ OPENAI_API_KEY=sk-...
 TWILIO_ACCOUNT_SID=AC...
 TWILIO_AUTH_TOKEN=your-auth-token
 TWILIO_FROM_PHONE=+1234567890
+
+# Marketing safety caps
+MARKETING_SMS_MAX_WORDS=20
+MARKETING_SMS_MAX_CHARS=150
+MARKETING_SMS_MAX_TOKENS=80
 ```
 
 ### Install and Run
 - Install dependencies: `uv sync`
-- **Easy startup** (recommended): `.\scripts\start-backend.ps1`
-  - Runs on `http://127.0.0.1:8001` by default to match the frontend API base URL
-  - Or specify a different port: `.\scripts\start-backend.ps1 -Port 8000`
-- **Manual startup**: `uv run fastapi dev main.py`
-- Backend will run on `http://127.0.0.1:8001`
-- API docs: `http://127.0.0.1:8001/docs` (Swagger UI)
+- **Easy startup (backend + frontend)**: `.\scripts\start-app.ps1`
+  - Starts backend and frontend together
+  - Prints all URLs after startup
+  - Default URLs:
+    - Frontend: `http://localhost:5173`
+    - Backend: `http://127.0.0.1:8001`
+    - API Docs: `http://127.0.0.1:8001/docs`
+- **Manual backend startup**: `cd backend` then `..\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8001`
 
 ### AI Features
 
@@ -47,35 +54,32 @@ TWILIO_FROM_PHONE=+1234567890
 - Deep OpenAI check (requires quota): `GET http://127.0.0.1:8001/ai/health?deep_openai_check=true`
 
 #### Semantic Search
-- **Reindex menu dishes** (PowerShell):
-  - `./scripts/reindex-menu-semantic.ps1`
-  - Or by restaurant: `./scripts/reindex-menu-semantic.ps1 -RestaurantId <uuid>`
+- **Reindex menu dishes** via API:
+  - `POST /ai/semantic/reindex-menu`
+  - Optional query param: `restaurant_id=<uuid>`
 - Requires: OpenAI API key with available embeddings quota
 
 #### Marketing Campaigns (SMS + OpenAI)
 - **Restricted to phone:** `7352075812` (for preview/testing)
-- **Preview campaign message**: 
+- **Preview campaign message (manager-scoped)**: 
   ```
-  POST /ai/marketing/preview
+  POST /manager/marketing/preview
   Body: { "phone": "7352075812" }
   ```
-  - Returns top dishes from order history + AI-generated promo message
-- **Send campaign**:
+  - Returns top dishes from that manager's restaurant order history + AI-generated promo message
+- **Send campaign (manager-scoped)**:
   ```
-  POST /ai/marketing/send
+  POST /manager/marketing/send
   Body: { "phone": "7352075812" }
   ```
   - Generates message based on customer order history
   - Sends real SMS via Twilio
   - Requires Twilio credentials in `.env`
+  - Requires manager login cookie/session
 
 #### Demo Flow / Presentation Notes
 - See [docs/presentation-notes.md](docs/presentation-notes.md) for a short step-by-step demo script.
-- Suggested order: manager marketing campaign first, then customer semantic search.
-- One-command demo launcher: `./scripts/start-demo.ps1`
-  - Starts backend + frontend, opens the browser, and runs the marketing preview automatically.
-  - Add `-SendSms` if you want the script to also send the one demo SMS.
-- Windows shortcut: `start-demo.bat`
+- Use `.\scripts\start-app.ps1`, then use the printed URLs to open app/docs.
 
 ## Frontend
 ### Prerequisites
