@@ -9,7 +9,7 @@ from routes.waiter import router as waiter_router
 from routes.kitchen import router as kitchen_router
 from routes.cashier import router as cashier_router
 from routes.customer import router as customer_router
-
+from routes.chat import router as chat_router
 app = FastAPI(title="RestroOps API")
 
 app.add_middleware(
@@ -34,7 +34,7 @@ app.include_router(waiter_router)
 app.include_router(kitchen_router)
 app.include_router(cashier_router)
 app.include_router(customer_router)
-
+app.include_router(chat_router)
 
 @app.get("/health")
 def health():

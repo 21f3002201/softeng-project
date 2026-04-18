@@ -2,22 +2,28 @@
   <div class="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 flex items-center justify-center px-4">
     <div class="w-full max-w-sm space-y-6">
 
-      <!-- Header -->
       <div class="text-center space-y-2">
         <div class="text-5xl">🍽️</div>
         <h1 class="text-2xl font-bold text-gray-900">RestroOps</h1>
         <p class="text-sm text-gray-500">Takeaway Self-Ordering</p>
       </div>
 
-      <!-- Step 1: Enter restaurant ID or scan QR -->
       <div v-if="step === 'scan'" class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 space-y-4">
         <h2 class="text-base font-semibold text-gray-900">Enter Restaurant ID</h2>
         <p class="text-xs text-gray-500">Scan the QR code at the counter or enter the restaurant ID manually.</p>
 
-        <!-- Simulated QR area -->
-        <div class="rounded-xl border-2 border-dashed border-indigo-200 bg-indigo-50 p-6 text-center space-y-2">
-          <div class="text-4xl">📷</div>
-          <p class="text-xs text-gray-500">QR scanning coming soon</p>
+        <div class="overflow-hidden rounded-xl border-2 border-dashed border-indigo-200 bg-indigo-50">
+          <div id="qr-reader" class="w-full"></div>
+          
+          <div v-if="!isScanning" class="p-8 text-center space-y-3">
+            <div class="text-4xl">📷</div>
+            <button 
+              @click="startScanner" 
+              class="text-sm font-medium text-indigo-600 hover:text-indigo-800 transition underline"
+            >
+              Open Camera Scanner
+            </button>
+          </div>
         </div>
 
         <div class="relative flex items-center gap-2">
@@ -46,7 +52,6 @@
         </button>
       </div>
 
-      <!-- Step 2: Phone number -->
       <div v-else-if="step === 'phone'" class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 space-y-4">
         <div class="flex items-center gap-3">
           <div class="w-10 h-10 rounded-xl bg-indigo-50 flex items-center justify-center text-xl">🏪</div>
@@ -71,7 +76,7 @@
           Browse Menu
         </button>
 
-        <button @click="step = 'scan'" class="w-full py-2 text-xs text-gray-400 hover:text-gray-600">
+        <button @click="resetToScan" class="w-full py-2 text-xs text-gray-400 hover:text-gray-600">
           ← Change Restaurant
         </button>
       </div>
@@ -81,15 +86,17 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { api } from '../../composables/useApi'
+import { Html5QrcodeScanner } from "html5-qrcode"
 
 const router = useRouter()
 const route  = useRoute()
 
 type RestaurantInfo = { id: string; name: string; city: string; address: string }
 
+// State
 const step              = ref<'scan' | 'phone'>('scan')
 const restaurantIdInput = ref('')
 const restaurant        = ref<RestaurantInfo | null>(null)
@@ -98,13 +105,62 @@ const scanLoading       = ref(false)
 const scanError         = ref('')
 const phoneError        = ref('')
 
-// Auto-fill from URL param ?rid=UUID (QR code would encode this URL)
+// Scanner Logic
+const isScanning = ref(false)
+let html5QrcodeScanner: Html5QrcodeScanner | null = null
+
+const startScanner = async () => {
+  isScanning.value = true
+  // Wait for the DOM element #qr-reader to be available
+  await nextTick()
+  
+  html5QrcodeScanner = new Html5QrcodeScanner(
+    "qr-reader",
+    { 
+      fps: 10, 
+      qrbox: { width: 250, height: 250 },
+      aspectRatio: 1.0
+    },
+    /* verbose= */ false
+  )
+  
+  html5QrcodeScanner.render(onScanSuccess, (err) => {
+    // Silently ignore scan failures (common when no QR is in frame)
+  })
+}
+
+function onScanSuccess(decodedText: string) {
+  restaurantIdInput.value = decodedText
+  stopScanner()
+  loadRestaurant() // Auto-load once scanned
+}
+
+const stopScanner = () => {
+  if (html5QrcodeScanner) {
+    html5QrcodeScanner.clear().catch(error => {
+      console.error("Failed to clear scanner:", error)
+    })
+    html5QrcodeScanner = null
+  }
+  isScanning.value = false
+}
+
+const resetToScan = () => {
+  step.value = 'scan'
+  // Optional: automatically restart scanner when going back
+}
+
+// Data Fetching
 onMounted(() => {
   const rid = route.query.rid as string
   if (rid) {
     restaurantIdInput.value = rid
     loadRestaurant()
   }
+})
+
+onUnmounted(() => {
+  stopScanner()
 })
 
 async function loadRestaurant() {
@@ -116,6 +172,7 @@ async function loadRestaurant() {
   try {
     const { data } = await api.get<RestaurantInfo>(`/customer/restaurant/${id}`)
     restaurant.value = data
+    stopScanner() // Ensure camera is off if it was on
     step.value = 'phone'
   } catch {
     scanError.value = 'Restaurant not found. Please check the ID.'
@@ -135,7 +192,6 @@ function proceedToMenu() {
   }
   phoneError.value = ''
 
-  // Navigate to ordering page with state
   router.push({
     name: 'customer-order',
     query: {
@@ -146,3 +202,19 @@ function proceedToMenu() {
   })
 }
 </script>
+
+<style>
+/* Styling the html5-qrcode library buttons and UI */
+#qr-reader {
+  border: none !important;
+}
+#qr-reader__dashboard_section_csr button {
+  @apply mt-2 px-4 py-2 bg-indigo-600 text-white rounded-lg text-xs font-semibold hover:bg-indigo-700 transition;
+}
+#qr-reader__status_span {
+  @apply text-xs font-medium text-gray-500 !important;
+}
+video {
+  @apply rounded-lg !important;
+}
+</style>

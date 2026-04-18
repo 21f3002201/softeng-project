@@ -315,6 +315,7 @@ async function loadMenu() {
   try {
     const { data } = await api.get<MenuItem[]>(`/waiter/menu/${restaurantId}`)
     menuItems.value = data
+    console.log(menuItems.value)
   } finally {
     menuLoading.value = false
   }

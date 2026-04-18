@@ -8,6 +8,7 @@ dependencies = [
     "argon2-cffi>=25.1.0",
     "fastapi[standard]>=0.133.0",
     "icecream>=2.1.10",
+    "openai>=2.32.0",
     "passlib[bcrypt]>=1.7.4",
     "psycopg2-binary>=2.9.11",
     "pwdlib[argon2]>=0.3.0",
