@@ -155,6 +155,117 @@
             </div>
           </div>
         </section>
+        <!--- MARKETING CAMPAIGN --->
+        <section v-else-if="activeSectionId === 'marketing'" class="space-y-6">
+          <div class="bg-white rounded-2xl border border-gray-200 p-5 space-y-4">
+            <div>
+              <h2 class="text-base font-semibold text-gray-900">Marketing Campaign (Manager Only)</h2>
+              <p class="text-sm text-gray-500">Creates a personalized SMS using this restaurant's customer order history.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <label class="block">
+                <span class="block text-xs font-medium text-gray-600 mb-1">Customer Phone</span>
+                <input
+                  v-model="campaignPhone"
+                  type="text"
+                  placeholder="e.g. 7352075812"
+                  class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                />
+              </label>
+              <div class="text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
+                <div><span class="font-medium text-gray-700">Restaurant ID:</span> {{ restaurantId || 'N/A' }}</div>
+                <div class="mt-1"><span class="font-medium text-gray-700">Message cap:</span> {{ campaignPreview?.max_chars ?? 150 }} chars</div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button
+                @click="previewCampaign"
+                :disabled="campaignLoading"
+                class="px-4 py-2 rounded-lg border border-indigo-200 text-indigo-700 text-sm font-medium hover:bg-indigo-50 disabled:opacity-60"
+              >
+                {{ campaignLoading ? 'Generating…' : 'Preview Message' }}
+              </button>
+              <button
+                @click="sendCampaign"
+                :disabled="campaignSending || !campaignPreview"
+                class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-60"
+              >
+                {{ campaignSending ? 'Sending…' : 'Send SMS' }}
+              </button>
+            </div>
+
+            <p v-if="campaignError" class="text-sm text-red-600">{{ campaignError }}</p>
+            <p v-if="campaignSuccess" class="text-sm text-green-700">{{ campaignSuccess }}</p>
+
+            <div v-if="campaignPreview" class="rounded-xl border border-gray-200 bg-gray-50 p-4 space-y-2">
+              <div class="text-xs text-gray-500">
+                Orders used: <span class="font-medium text-gray-700">{{ campaignPreview.order_count }}</span>
+                · Restaurant: <span class="font-medium text-gray-700">{{ campaignPreview.restaurant_name }}</span>
+              </div>
+              <div class="text-xs text-gray-500" v-if="campaignPreview.top_dishes.length">
+                Top dishes: {{ campaignPreview.top_dishes.join(', ') }}
+              </div>
+              <p class="text-sm text-gray-900 whitespace-pre-wrap">{{ campaignPreview.generated_message }}</p>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-gray-200 p-5 space-y-4">
+            <div>
+              <h2 class="text-base font-semibold text-gray-900">Broadcast Campaign (AI from Manager Brief)</h2>
+              <p class="text-sm text-gray-500">Manager writes campaign intent; AI creates one SMS for all customers (demo recipient only).</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <label class="block">
+                <span class="block text-xs font-medium text-gray-600 mb-1">Manager Brief</span>
+                <textarea
+                  v-model="broadcastBrief"
+                  rows="3"
+                  placeholder="e.g. Hot Chocolate at 25% discount"
+                  class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200 resize-none"
+                />
+              </label>
+              <div class="text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 space-y-1">
+                <div><span class="font-medium text-gray-700">Demo recipient:</span> {{ broadcastPreview?.recipients?.join(', ') || '7352075812' }}</div>
+                <div><span class="font-medium text-gray-700">Word limit:</span> {{ BROADCAST_MIN_WORDS }}-{{ BROADCAST_MAX_WORDS }} words</div>
+                <div><span class="font-medium text-gray-700">Status:</span> Backend API mode</div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button
+                @click="previewBroadcastCampaign"
+                :disabled="broadcastLoading"
+                class="px-4 py-2 rounded-lg border border-indigo-200 text-indigo-700 text-sm font-medium hover:bg-indigo-50 disabled:opacity-60"
+              >
+                {{ broadcastLoading ? 'Generating…' : 'Preview AI Message' }}
+              </button>
+              <button
+                @click="sendBroadcastCampaign"
+                :disabled="broadcastSending || !broadcastPreview"
+                class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-60"
+              >
+                {{ broadcastSending ? 'Sending…' : 'Send Broadcast SMS' }}
+              </button>
+            </div>
+
+            <p v-if="broadcastError" class="text-sm text-red-600">{{ broadcastError }}</p>
+            <p v-if="broadcastSuccess" class="text-sm text-green-700">{{ broadcastSuccess }}</p>
+
+            <div v-if="broadcastPreview" class="rounded-xl border border-gray-200 bg-gray-50 p-4 space-y-2">
+              <div class="text-xs text-gray-500">
+                Target recipients: <span class="font-medium text-gray-700">{{ broadcastPreview.recipient_count }}</span>
+                · Demo phone: <span class="font-medium text-gray-700">{{ broadcastPreview.recipients.join(', ') }}</span>
+              </div>
+              <div class="text-xs text-gray-500">
+                Word count: <span class="font-medium text-gray-700">{{ countWords(broadcastPreview.generated_message) }}</span>
+              </div>
+              <p class="text-sm text-gray-900 whitespace-pre-wrap">{{ broadcastPreview.generated_message }}</p>
+            </div>
+          </div>
+        </section>
 
         <!-- ── STAFF & SHIFTS ─────────────────────────────────────── -->
         <section v-else-if="activeSectionId === 'staff'" class="space-y-0 -mx-6 -my-6">
@@ -452,6 +563,7 @@ const sections = [
   { id: 'tables',    label: 'Tables & Orders' },
   { id: 'kitchen',   label: 'Kitchen Display' },
   { id: 'billing',   label: 'Billing' },
+  { id: 'marketing', label: 'Marketing Campaigns' },
 ]
 const activeSectionId = ref('dashboard')
 
@@ -478,6 +590,10 @@ const menuItems   = ref<MenuItem[]>([])
 const menuLoading = ref(false)
 const menuQuery   = ref('')
 const showUnavailable = ref(true)
+const semanticResults = ref<MenuItem[]>([])
+const semanticLoading = ref(false)
+const semanticError = ref('')
+let semanticSearchTimer: ReturnType<typeof setTimeout> | null = null
 
 type VegFilterVal = 'all' | 'veg' | 'nonveg'
 const vegFilter = ref<VegFilterVal>('all')
@@ -497,6 +613,72 @@ const filteredItems = computed(() => {
     .filter((i) => (q ? i.name.toLowerCase().includes(q) : true))
 })
 
+
+type SemanticSearchDish = {
+  id: string
+  name: string
+  price: number
+  image_base64: string | null
+  similarity: number
+}
+
+type SemanticSearchResponse = {
+  query: string
+  results: SemanticSearchDish[]
+}
+
+async function runSemanticSearch(query: string) {
+  semanticLoading.value = true
+  semanticError.value = ''
+  try {
+    const { data } = await api.get<SemanticSearchResponse>('/ai/semantic/search', {
+      params: {
+        query,
+        restaurant_id: restaurantId.value || undefined,
+        limit: 30,
+        min_similarity: 0.5,
+      },
+    })
+
+    const byId = new Map(menuItems.value.map((item) => [item.id, item]))
+    semanticResults.value = data.results.map((row) => {
+      const existing = byId.get(row.id)
+      return {
+        id: row.id,
+        restaurant_id: existing?.restaurant_id ?? restaurantId.value,
+        name: row.name,
+        description: existing?.description ?? null,
+        price: row.price,
+        is_available: existing?.is_available ?? true,
+        image_base64: row.image_base64 ?? existing?.image_base64 ?? '',
+        is_deleted: existing?.is_deleted ?? false,
+        raw_materials: existing?.raw_materials ?? null,
+        similarity: row.similarity,
+      }
+    })
+  } catch {
+    semanticError.value = 'Semantic search unavailable right now'
+    semanticResults.value = []
+  } finally {
+    semanticLoading.value = false
+  }
+}
+
+watch(menuQuery, (value) => {
+  const query = value.trim()
+  if (semanticSearchTimer) clearTimeout(semanticSearchTimer)
+
+  if (query.length < 2) {
+    semanticResults.value = []
+    semanticError.value = ''
+    semanticLoading.value = false
+    return
+  }
+
+  semanticSearchTimer = setTimeout(() => {
+    runSemanticSearch(query)
+  }, 350)
+})
 const summaryCards = computed(() => [
   { label: 'Total Revenue', value: dashStats.value ? '₹' + dashStats.value.total_revenue.toLocaleString('en-IN') : '₹0', helper: 'Last 30 days' },
   { label: 'Total Orders',  value: dashStats.value ? String(dashStats.value.total_orders) : '0', helper: 'Last 30 days' },
@@ -878,6 +1060,149 @@ watch(dashLoading, async (loading) => {
     renderTopItemsChart()
   }
 })
+type ManagerCampaignPreview = {
+  phone: string
+  restaurant_id: string
+  restaurant_name: string
+  order_count: number
+  top_dishes: string[]
+  generated_message: string
+  max_chars: number
+}
 
+const campaignPhone = ref('7352075812')
+const campaignPreview = ref<ManagerCampaignPreview | null>(null)
+const campaignLoading = ref(false)
+const campaignSending = ref(false)
+const campaignError = ref('')
+const campaignSuccess = ref('')
+
+type ManagerBroadcastPreview = {
+  brief: string
+  generated_message: string
+  recipients: string[]
+  recipient_count: number
+  min_words: number
+  max_words: number
+}
+
+type ManagerBroadcastSendResponse = {
+  sent: boolean
+  provider: string
+  sent_count: number
+  recipients: string[]
+  generated_message: string
+}
+
+const BROADCAST_MIN_WORDS = 10
+const BROADCAST_MAX_WORDS = 15
+
+const broadcastBrief = ref('Hot Chocolate at 25% discount')
+const broadcastPreview = ref<ManagerBroadcastPreview | null>(null)
+const broadcastLoading = ref(false)
+const broadcastSending = ref(false)
+const broadcastError = ref('')
+const broadcastSuccess = ref('')
+
+function normalizeCampaignPhone(raw: string): string {
+  const digits = raw.replace(/\D/g, '')
+  if (digits.length === 10) return `+91${digits}`
+  if (digits.length === 12 && digits.startsWith('91')) return `+${digits}`
+  if (raw.trim().startsWith('+')) return raw.trim()
+  return raw.trim()
+}
+
+async function previewCampaign() {
+  campaignError.value = ''
+  campaignSuccess.value = ''
+  campaignLoading.value = true
+  try {
+    const phone = normalizeCampaignPhone(campaignPhone.value)
+    const { data } = await api.post<ManagerCampaignPreview>('/manager/marketing/preview', {
+      phone,
+    })
+    campaignPreview.value = data
+  } catch (e: unknown) {
+    const err = e as { response?: { data?: { detail?: string } } }
+    campaignError.value = err?.response?.data?.detail ?? 'Failed to generate campaign message.'
+    campaignPreview.value = null
+  } finally {
+    campaignLoading.value = false
+  }
+}
+
+async function sendCampaign() {
+  campaignError.value = ''
+  campaignSuccess.value = ''
+  campaignSending.value = true
+  try {
+    const phone = normalizeCampaignPhone(campaignPhone.value)
+    const { data } = await api.post('/manager/marketing/send', {
+      phone,
+    })
+    campaignSuccess.value = `Message sent successfully via ${data.provider}.`
+  } catch (e: unknown) {
+    const err = e as { response?: { data?: { detail?: string } } }
+    campaignError.value = err?.response?.data?.detail ?? 'Failed to send campaign SMS.'
+  } finally {
+    campaignSending.value = false
+  }
+}
+
+function countWords(message: string): number {
+  const normalized = message.replace(/\s+/g, ' ').trim()
+  if (!normalized) return 0
+  return normalized.split(' ').length
+}
+
+async function previewBroadcastCampaign() {
+  broadcastError.value = ''
+  broadcastSuccess.value = ''
+
+  const brief = broadcastBrief.value.trim()
+  if (!brief) {
+    broadcastPreview.value = null
+    broadcastError.value = 'Please enter a campaign brief before generating a message.'
+    return
+  }
+
+  broadcastLoading.value = true
+  try {
+    const { data } = await api.post<ManagerBroadcastPreview>('/manager/marketing/broadcast/preview', {
+      brief,
+    })
+    broadcastPreview.value = data
+  } catch (e: unknown) {
+    const err = e as { response?: { data?: { detail?: string } } }
+    broadcastPreview.value = null
+    broadcastError.value = err?.response?.data?.detail ?? 'Failed to generate broadcast message preview.'
+  } finally {
+    broadcastLoading.value = false
+  }
+}
+
+async function sendBroadcastCampaign() {
+  broadcastError.value = ''
+  broadcastSuccess.value = ''
+
+  if (!broadcastPreview.value) {
+    broadcastError.value = 'Generate a preview before sending.'
+    return
+  }
+
+  broadcastSending.value = true
+  try {
+    const brief = broadcastPreview.value.brief || broadcastBrief.value.trim()
+    const { data } = await api.post<ManagerBroadcastSendResponse>('/manager/marketing/broadcast/send', {
+      brief,
+    })
+    broadcastSuccess.value = `Broadcast sent to ${data.sent_count} recipient(s) via ${data.provider}.`
+  } catch (e: unknown) {
+    const err = e as { response?: { data?: { detail?: string } } }
+    broadcastError.value = err?.response?.data?.detail ?? 'Failed to send broadcast SMS.'
+  } finally {
+    broadcastSending.value = false
+  }
+}
 onMounted(() => { loadMenu(); loadDashboard() })
 </script>
