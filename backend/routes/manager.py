@@ -1,4 +1,5 @@
 import uuid
+import os
 from collections import Counter
 from typing import List, Optional
 
@@ -7,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, field_validator
 from sqlmodel import Session, select
 
+from config import config
 from database import get_session
 from models import Bills, Menu, Orders, Restaurants, Users
 from routes.ai import (
@@ -479,6 +481,165 @@ class ManagerMarketingSendResponse(BaseModel):
     generated_message: str
 
 
+class ManagerBroadcastPreviewRequest(BaseModel):
+    brief: str
+
+    @field_validator("brief")
+    @classmethod
+    def brief_must_not_be_empty(cls, value: str) -> str:
+        normalized = " ".join(value.split())
+        if not normalized:
+            raise ValueError("Campaign brief is required")
+        return normalized
+
+
+class ManagerBroadcastPreviewResponse(BaseModel):
+    brief: str
+    generated_message: str
+    recipients: list[str]
+    recipient_count: int
+    min_words: int
+    max_words: int
+
+
+class ManagerBroadcastSendRequest(BaseModel):
+    brief: str
+
+
+class ManagerBroadcastSendResponse(BaseModel):
+    sent: bool
+    provider: str
+    sent_count: int
+    recipients: list[str]
+    generated_message: str
+
+
+BROADCAST_MIN_WORDS = 10
+BROADCAST_MAX_WORDS = 15
+
+
+def _count_words(message: str) -> int:
+    normalized = " ".join(message.split())
+    if not normalized:
+        return 0
+    return len(normalized.split(" "))
+
+
+def _coerce_to_word_window(message: str, *, min_words: int, max_words: int) -> str:
+    normalized = _normalize_sms_text(message)
+    words = normalized.split(" ") if normalized else []
+
+    if len(words) > max_words:
+        normalized = " ".join(words[:max_words]).rstrip(".,;:!?") + "."
+    elif len(words) < min_words:
+        filler = ["Visit", "today", "and", "enjoy", "this", "limited-time", "offer", "now"]
+        merged = list(words)
+        idx = 0
+        while len(merged) < min_words and idx < len(filler):
+            merged.append(filler[idx])
+            idx += 1
+        normalized = " ".join(merged)
+
+    return _normalize_sms_text(normalized)
+
+
+def _rewrite_sms_to_broadcast_window(*, client, message: str) -> str:
+    prompt = (
+        f"Rewrite this as exactly one sentence between {BROADCAST_MIN_WORDS} and {BROADCAST_MAX_WORDS} words. "
+        "Keep it promotional, plain ASCII, and include a clear call to action. "
+        f"Original message: {message}"
+    )
+    try:
+        completion = client.chat.completions.create(
+            model=PROMO_MODEL,
+            messages=[
+                {"role": "system", "content": "You rewrite restaurant SMS copy under strict word limits."},
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.2,
+            max_completion_tokens=min(PROMO_MAX_TOKENS, 50),
+        )
+        rewritten = completion.choices[0].message.content or ""
+        return rewritten.strip() or message
+    except Exception:
+        return message
+
+
+def _build_broadcast_fallback_message(brief: str) -> str:
+    brief_words = [w for w in " ".join(brief.split()).split(" ") if w]
+    brief_snippet = " ".join(brief_words[:4]) if brief_words else "today"
+    candidate = f"Special offer: {brief_snippet}. Visit today and enjoy this limited-time deal now."
+    return _coerce_to_word_window(
+        candidate,
+        min_words=BROADCAST_MIN_WORDS,
+        max_words=BROADCAST_MAX_WORDS,
+    )
+
+
+def _generate_broadcast_message_from_brief(brief: str) -> str:
+    clean_brief = " ".join(brief.split())
+    prompt = (
+        f"Create one restaurant marketing SMS between {BROADCAST_MIN_WORDS} and {BROADCAST_MAX_WORDS} words. "
+        f"Manager campaign brief: {clean_brief}. "
+        "Use plain ASCII only, no emojis, and include a clear action to order now."
+    )
+
+    client = _get_openai_client()
+    try:
+        completion = client.chat.completions.create(
+            model=PROMO_MODEL,
+            messages=[
+                {"role": "system", "content": "You write concise restaurant marketing SMS copy."},
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.6,
+            max_completion_tokens=min(PROMO_MAX_TOKENS, 50),
+        )
+        generated_raw = completion.choices[0].message.content or ""
+        generated = _normalize_sms_text(generated_raw)
+        if not (BROADCAST_MIN_WORDS <= _count_words(generated) <= BROADCAST_MAX_WORDS):
+            generated = _normalize_sms_text(
+                _rewrite_sms_to_broadcast_window(client=client, message=generated)
+            )
+        generated = _coerce_to_word_window(
+            generated,
+            min_words=BROADCAST_MIN_WORDS,
+            max_words=BROADCAST_MAX_WORDS,
+        )
+        return generated
+    except Exception as exc:
+        if _is_quota_error(exc):
+            return _build_broadcast_fallback_message(clean_brief)
+        _raise_openai_unavailable(exc)
+        raise  # unreachable; keeps type-checkers satisfied
+
+
+def _get_broadcast_demo_recipients() -> list[str]:
+    raw = (
+        config.get("MARKETING_BROADCAST_TEST_PHONES")
+        or os.getenv("MARKETING_BROADCAST_TEST_PHONES")
+        or "7352075812"
+    )
+    candidates = [token.strip() for token in raw.split(",") if token.strip()]
+
+    recipients: list[str] = []
+    for token in candidates:
+        try:
+            normalized = _normalize_destination_phone(token)
+        except HTTPException:
+            continue
+        if normalized not in recipients:
+            recipients.append(normalized)
+
+    if not recipients:
+        raise HTTPException(
+            status_code=500,
+            detail="No valid MARKETING_BROADCAST_TEST_PHONES configured for demo broadcast.",
+        )
+
+    return recipients
+
+
 def _build_manager_campaign_preview(
     *,
     payload: ManagerMarketingPreviewRequest,
@@ -593,5 +754,60 @@ def manager_marketing_send(
         restaurant_id=preview.restaurant_id,
         sent=True,
         provider="twilio",
+        generated_message=preview.generated_message,
+    )
+
+
+def _build_manager_broadcast_preview(
+    *,
+    payload: ManagerBroadcastPreviewRequest,
+    session: Session,
+    auth_payload: dict,
+) -> ManagerBroadcastPreviewResponse:
+    # Auth and restaurant assignment check (manager-only feature).
+    _get_manager_user(auth_payload, session)
+
+    recipients = _get_broadcast_demo_recipients()
+    generated_message = _generate_broadcast_message_from_brief(payload.brief)
+
+    return ManagerBroadcastPreviewResponse(
+        brief=payload.brief,
+        generated_message=generated_message,
+        recipients=recipients,
+        recipient_count=len(recipients),
+        min_words=BROADCAST_MIN_WORDS,
+        max_words=BROADCAST_MAX_WORDS,
+    )
+
+
+@router.post("/marketing/broadcast/preview", response_model=ManagerBroadcastPreviewResponse)
+def manager_broadcast_preview(
+    payload: ManagerBroadcastPreviewRequest,
+    session: Session = Depends(get_session),
+    auth_payload: dict = Depends(require_manager_only),
+):
+    return _build_manager_broadcast_preview(payload=payload, session=session, auth_payload=auth_payload)
+
+
+@router.post("/marketing/broadcast/send", response_model=ManagerBroadcastSendResponse)
+def manager_broadcast_send(
+    payload: ManagerBroadcastSendRequest,
+    session: Session = Depends(get_session),
+    auth_payload: dict = Depends(require_manager_only),
+):
+    preview = _build_manager_broadcast_preview(
+        payload=ManagerBroadcastPreviewRequest(brief=payload.brief),
+        session=session,
+        auth_payload=auth_payload,
+    )
+
+    for phone in preview.recipients:
+        _send_sms_via_twilio(to_phone=phone, message=preview.generated_message)
+
+    return ManagerBroadcastSendResponse(
+        sent=True,
+        provider="twilio",
+        sent_count=len(preview.recipients),
+        recipients=preview.recipients,
         generated_message=preview.generated_message,
     )
