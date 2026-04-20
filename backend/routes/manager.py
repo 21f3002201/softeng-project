@@ -267,6 +267,15 @@ def create_menu_item(
     session.add(item)
     session.commit()
     session.refresh(item)
+    
+    # Automatically index the menu item for semantic search
+    try_upsert_menu_embedding(
+        session,
+        menu_id=item.id,
+        restaurant_id=item.restaurant_id,
+        dish_name=item.name,
+    )
+    
     return item
 
 
@@ -292,6 +301,15 @@ def update_menu_item(
     session.add(item)
     session.commit()
     session.refresh(item)
+    
+    # Automatically reindex the menu item if the name changed
+    try_upsert_menu_embedding(
+        session,
+        menu_id=item.id,
+        restaurant_id=item.restaurant_id,
+        dish_name=item.name,
+    )
+    
     return item
 
 
@@ -307,6 +325,9 @@ def delete_menu_item(
     item.is_deleted = True
     session.add(item)
     session.commit()
+    
+    # Clean up the embedding when item is deleted
+    try_delete_menu_embedding(session, menu_id=item_id)
 
 
 @router.patch("/menu/{item_id}/toggle-availability")

@@ -22,8 +22,25 @@
 
       <!-- ── MENU VIEW ──────────────────────────────────── -->
       <section v-if="activeView === 'menu'" class="space-y-4">
-        <input v-model="menuSearch" type="search" placeholder="Search dishes…"
-          class="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200 shadow-sm" />
+        <div class="space-y-2">
+          <input v-model="menuSearch" type="search" placeholder="Search dishes…"
+            class="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200 shadow-sm" />
+          
+          <div v-if="semanticActive" class="flex flex-wrap gap-2 items-center text-xs">
+            <p v-if="semanticLoading" class="text-indigo-600">
+              🔍 Searching "{{ menuSearch.trim() }}"…
+            </p>
+            <p v-else-if="semanticActive && !semanticError" class="text-indigo-600">
+              ✓ Semantic search for "{{ menuSearch.trim() }}"
+            </p>
+            <p v-if="semanticError" class="text-amber-600">
+              {{ semanticError }}. Using text search.
+            </p>
+            <p v-if="semanticFallbackMode && semanticActive" class="text-amber-600">
+              Using fallback text search.
+            </p>
+          </div>
+        </div>
 
         <div v-if="menuLoading" class="py-16 text-center text-gray-400">Loading menu…</div>
 
@@ -38,7 +55,12 @@
               <span v-else class="text-2xl">🍽️</span>
             </div>
             <div class="flex-1 min-w-0">
-              <div class="font-semibold text-gray-900 text-sm">{{ item.name }}</div>
+              <div class="flex items-baseline gap-2">
+                <div class="font-semibold text-gray-900 text-sm">{{ item.name }}</div>
+                <span v-if="item.similarity !== undefined" class="text-xs text-indigo-600 shrink-0">
+                  {{ Math.round(item.similarity * 100) }}%
+                </span>
+              </div>
               <div v-if="item.description" class="text-xs text-gray-500 truncate mt-0.5">{{ item.description }}</div>
               <div class="text-sm font-bold text-indigo-600 mt-1">₹{{ item.price.toFixed(2) }}</div>
             </div>
@@ -271,7 +293,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../../composables/useApi'
 
@@ -288,7 +310,7 @@ type View = 'menu' | 'cart' | 'tracking' | 'payment' | 'done'
 const activeView = ref<View>('menu')
 
 // ── Types ─────────────────────────────────────────────────────────────────────
-type MenuItem   = { id: string; name: string; description: string | null; price: number; image_base64: string }
+type MenuItem   = { id: string; name: string; description: string | null; price: number; image_base64: string; similarity?: number }
 type CartItem   = MenuItem & { quantity: number }
 type OrderItem  = { order_id: string; name: string; quantity: number; price: number; amount: number; status: string }
 type OrderStatusResponse = {
@@ -296,16 +318,90 @@ type OrderStatusResponse = {
   items: OrderItem[]; subtotal: number; tax_rate: number; tax: number; total: number
 }
 
+type SemanticSearchDish = {
+  id: string
+  name: string
+  price: number
+  similarity: number
+}
+
+type SemanticSearchResponse = {
+  query: string
+  results: SemanticSearchDish[]
+}
+
+type AiHealthResponse = {
+  openai_check_ok: boolean
+}
+
 // ── Menu ──────────────────────────────────────────────────────────────────────
 const menuItems   = ref<MenuItem[]>([])
 const menuLoading = ref(true)
 const menuSearch  = ref('')
+const semanticResults = ref<MenuItem[]>([])
+const semanticLoading = ref(false)
+const semanticError = ref('')
+const semanticFallbackMode = ref(false)
+let semanticSearchTimer: ReturnType<typeof setTimeout> | null = null
+
+const semanticActive = computed(() => menuSearch.value.trim().length >= 2)
 
 const filteredMenu = computed(() => {
-  const q = menuSearch.value.trim().toLowerCase()
-  if (!q) return menuItems.value
-  return menuItems.value.filter((i) => i.name.toLowerCase().includes(q))
+  if (!semanticActive.value) {
+    const q = menuSearch.value.trim().toLowerCase()
+    if (!q) return menuItems.value
+    return menuItems.value.filter((i) => i.name.toLowerCase().includes(q))
+  }
+  if (semanticError.value || semanticResults.value.length === 0) {
+    const q = menuSearch.value.trim().toLowerCase()
+    if (!q) return menuItems.value
+    return menuItems.value.filter((i) => i.name.toLowerCase().includes(q))
+  }
+  return semanticResults.value
 })
+
+async function runSemanticSearch(query: string) {
+  semanticLoading.value = true
+  semanticError.value = ""
+  try {
+    const { data } = await api.get<SemanticSearchResponse>("/ai/semantic/search", {
+      params: {
+        query,
+        restaurant_id: restaurantId.value ?? undefined,
+        limit: 12,
+      },
+    })
+    semanticResults.value = data.results.map((row) => ({
+      id: row.id,
+      name: row.name,
+      description: null,
+      price: row.price,
+      image_base64: '',
+      similarity: row.similarity,
+    }))
+    // Merge back the full data from menuItems to preserve images and descriptions
+    semanticResults.value = semanticResults.value.map((result) => {
+      const fullItem = menuItems.value.find((m) => m.id === result.id)
+      return fullItem ? { ...fullItem, similarity: result.similarity } : result
+    })
+  } catch {
+    semanticError.value = "Semantic search unavailable right now"
+    semanticResults.value = []
+  } finally {
+    semanticLoading.value = false
+  }
+}
+
+async function checkSemanticMode() {
+  try {
+    const { data } = await api.get<AiHealthResponse>("/ai/health", {
+      params: { deep_openai_check: true },
+    })
+    semanticFallbackMode.value = !data.openai_check_ok
+  } catch {
+    semanticFallbackMode.value = false
+  }
+}
 
 async function loadMenu() {
   if (!restaurantId.value) { router.push('/customer'); return }
@@ -487,6 +583,26 @@ function startOver() {
   activeView.value      = 'menu'
 }
 
-onMounted(loadMenu)
+onMounted(async () => {
+  await loadMenu()
+  await checkSemanticMode()
+})
+
+watch(menuSearch, (value) => {
+  const query = value.trim()
+  if (semanticSearchTimer) clearTimeout(semanticSearchTimer)
+
+  if (query.length < 2) {
+    semanticResults.value = []
+    semanticError.value = ""
+    semanticLoading.value = false
+    return
+  }
+
+  semanticSearchTimer = setTimeout(() => {
+    runSemanticSearch(query)
+  }, 350)
+})
+
 onUnmounted(stopPolling)
 </script>

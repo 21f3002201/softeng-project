@@ -273,11 +273,16 @@ async function runSemanticSearch(query: string) {
     semanticResults.value = data.results.map((row) => ({
       id: row.id,
       name: row.name,
-      categoryId: selectedCategoryId.value,
+      categoryId: "all",
       isVeg: null,
       price: row.price,
       similarity: row.similarity,
     }))
+    // Merge back the full data from dishes to preserve isVeg and other properties
+    semanticResults.value = semanticResults.value.map((result) => {
+      const fullItem = dishes.value.find((d) => d.id === result.id)
+      return fullItem ? { ...fullItem, similarity: result.similarity } : result
+    })
   } catch {
     semanticError.value = "Semantic search unavailable right now"
     semanticResults.value = []
