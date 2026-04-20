@@ -12,11 +12,9 @@
 
       <main class="px-6 py-6 max-w-7xl mx-auto space-y-6">
 
-        <!-- ── DASHBOARD ─────────────────────────────────────── -->
         <section v-if="activeSectionId === 'dashboard'" class="space-y-6">
           <SummaryCards :cards="summaryCards" />
 
-          <!-- Row 1: Daily Revenue line + Order Status doughnut -->
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div class="lg:col-span-2 bg-white rounded-2xl border border-gray-200 p-5">
               <div class="flex items-center justify-between mb-4">
@@ -36,7 +34,6 @@
             </div>
           </div>
 
-          <!-- Row 2: Top selling items bar chart -->
           <div class="bg-white rounded-2xl border border-gray-200 p-5">
             <div class="flex items-center justify-between mb-4">
               <h2 class="text-base font-semibold text-gray-900">Top Selling Items</h2>
@@ -48,18 +45,16 @@
           </div>
         </section>
 
-        <!-- ── MENU CRUD ──────────────────────────────────────── -->
         <section v-else-if="activeSectionId === 'menu'" class="space-y-6">
 
-          <!-- Toolbar -->
           <div class="bg-white rounded-2xl border border-gray-200">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-5 py-4 border-b border-gray-200">
               <div>
                 <h2 class="text-base font-semibold text-gray-900">Menu Items</h2>
                 <p class="text-sm text-gray-500">{{ filteredItems.length }} item(s) · manage your menu</p>
+                <p v-if="semanticLoading" class="text-xs text-indigo-600 animate-pulse">AI searching...</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
-                <!-- Veg filter -->
                 <div class="inline-flex rounded-lg border border-gray-300 overflow-hidden">
                   <button v-for="f in vegFilters" :key="f.value" type="button"
                     class="px-3 py-2 text-sm"
@@ -67,7 +62,6 @@
                     @click="vegFilter = f.value as VegFilterVal">{{ f.label }}
                   </button>
                 </div>
-                <!-- Availability filter -->
                 <label class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
                   <input v-model="showUnavailable" type="checkbox" class="rounded" />
                   Show unavailable
@@ -87,10 +81,8 @@
               </div>
             </div>
 
-            <!-- Loading -->
             <div v-if="menuLoading" class="p-10 text-center text-gray-400">Loading menu…</div>
 
-            <!-- Grid of dish cards -->
             <div v-else class="p-5">
               <div class="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(220px,1fr))]">
 
@@ -100,7 +92,6 @@
                   class="rounded-2xl border border-gray-200 bg-white overflow-hidden transition hover:border-indigo-200 hover:shadow-sm"
                   :class="!item.is_available ? 'opacity-60' : ''"
                 >
-                  <!-- Image -->
                   <div class="h-32 bg-gray-100 flex items-center justify-center overflow-hidden">
                     <img
                       v-if="item.image_base64"
@@ -140,7 +131,6 @@
                   </div>
                 </div>
 
-                <!-- Add new placeholder card -->
                 <button
                   type="button"
                   class="rounded-2xl border-2 border-dashed border-gray-300 bg-white p-4 flex flex-col items-center justify-center min-h-[200px] text-gray-700 hover:bg-gray-50 hover:border-indigo-300 transition"
@@ -155,7 +145,7 @@
             </div>
           </div>
         </section>
-        <!--- MARKETING CAMPAIGN --->
+
         <section v-else-if="activeSectionId === 'marketing'" class="space-y-6">
           <div class="bg-white rounded-2xl border border-gray-200 p-5 space-y-4">
             <div>
@@ -267,22 +257,14 @@
           </div>
         </section>
 
-        <!-- ── STAFF & SHIFTS ─────────────────────────────────────── -->
-        <section v-else-if="activeSectionId === 'staff'" class="space-y-0 -mx-6 -my-6">
-          <ManagerStaffView />
-        </section>
-
-        <!-- ── INVENTORY ──────────────────────────────────────── -->
-        <section v-else-if="activeSectionId === 'inventory'" class="space-y-6">
-          <ManagerInventoryView :restaurant-id="restaurantId" />
-        </section>
-
-        <!-- ── STAFF & SHIFTS ─────────────────────────────────────── -->
         <section v-else-if="activeSectionId === 'staff'" class="space-y-0 -mx-6 -my-6 pt-6 px-6">
           <ManagerStaffView />
         </section>
 
-        <!-- ── TABLES & ORDERS ───────────────────────────────────── -->
+        <section v-else-if="activeSectionId === 'inventory'" class="space-y-6">
+          <ManagerInventoryView :restaurant-id="restaurantId" />
+        </section>
+
         <section v-else-if="activeSectionId === 'tables'" class="space-y-6">
           <ManagerTableView :restaurant-id="restaurantId" />
           <div class="bg-white rounded-2xl border border-gray-200">
@@ -321,12 +303,10 @@
           </div>
         </section>
 
-        <!-- ── KITCHEN DISPLAY ───────────────────────────────────── -->
         <section v-else-if="activeSectionId === 'kitchen'" class="space-y-0 -mx-6 -my-6">
           <ManagerKitchenView :restaurant-id="restaurantId" />
         </section>
 
-        <!-- ── BILLING ────────────────────────────────────────────── -->
         <section v-else-if="activeSectionId === 'billing'" class="space-y-6">
           <ManagerCashierView :restaurant-id="restaurantId" />
           <div class="bg-white rounded-2xl border border-gray-200">
@@ -374,7 +354,6 @@
           </div>
         </section>
 
-        <!-- ── FALLBACK ──────────────────────────────────────────── -->
         <section v-else class="bg-white rounded-2xl border border-gray-200 p-8 text-center text-gray-400">
           Coming soon.
         </section>
@@ -382,7 +361,6 @@
       </main>
     </div>
 
-    <!-- ══ DISH MODAL ════════════════════════════════════════════ -->
     <Teleport to="body">
       <div v-if="isModalOpen" class="fixed inset-0 z-50 overflow-y-auto">
         <div class="absolute inset-0 bg-black/40" @click="closeModal" />
@@ -390,7 +368,6 @@
         <div class="relative mx-auto my-10 w-[92%] max-w-3xl">
           <div class="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-xl">
 
-            <!-- Modal header -->
             <div class="flex items-center justify-between px-6 py-4 border-b border-gray-200">
               <h3 class="text-base font-semibold text-gray-900">
                 {{ draft.id ? 'Edit Dish' : 'New Dish' }}
@@ -401,12 +378,9 @@
               </button>
             </div>
 
-            <!-- Modal body -->
             <div class="p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-              <!-- Left col: image + availability -->
               <div class="space-y-4">
-                <!-- Image preview -->
                 <div class="h-44 rounded-2xl border border-dashed border-gray-300 bg-gray-50 flex items-center justify-center overflow-hidden">
                   <img
                     v-if="draft.image_base64"
@@ -417,7 +391,6 @@
                   <span v-else class="text-sm text-gray-400">Image preview</span>
                 </div>
 
-                <!-- Image upload -->
                 <div>
                   <label class="block text-xs font-medium text-gray-600 mb-1">Upload Image</label>
                   <input
@@ -429,7 +402,6 @@
                   <p class="text-xs text-gray-400 mt-1">Stored as base64 in DB</p>
                 </div>
 
-                <!-- Availability toggle -->
                 <label class="flex items-center gap-3 cursor-pointer">
                   <div
                     class="relative w-10 h-6 rounded-full transition"
@@ -443,7 +415,6 @@
                 </label>
               </div>
 
-              <!-- Right col: form fields -->
               <div class="lg:col-span-2 space-y-4">
 
                 <div>
@@ -466,7 +437,6 @@
                     class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-200" />
                 </div>
 
-                <!-- Raw Materials (JSONB) -->
                 <div class="rounded-2xl border border-gray-200 overflow-hidden">
                   <div class="flex items-center justify-between px-4 py-3 border-b border-gray-200 bg-gray-50">
                     <div>
@@ -513,7 +483,6 @@
 
                 <p v-if="modalError" class="text-red-500 text-sm">{{ modalError }}</p>
 
-                <!-- Actions -->
                 <div class="flex items-center justify-end gap-3 pt-1">
                   <button @click="closeModal"
                     class="px-4 py-2 rounded-lg border border-gray-300 text-sm text-gray-700 hover:bg-gray-50">
@@ -541,7 +510,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, reactive, watch, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, reactive, watch, nextTick } from 'vue'
 import { Chart, registerables } from 'chart.js'
 Chart.register(...registerables)
 import AdminSidebar from '../../components/admin/AdminSidebar.vue'
@@ -583,6 +552,7 @@ type MenuItem = {
   image_base64: string
   is_deleted: boolean
   raw_materials: RawMaterial[] | null
+  similarity?: number
 }
 
 // ── Menu state ────────────────────────────────────────────────────────────────
@@ -603,16 +573,24 @@ const vegFilters = [
   { value: 'nonveg', label: 'Non-Veg' },
 ]
 
-// NOTE: your schema has no is_veg column yet.
-// These filter buttons will be functional once you add it to the DB.
-// For now vegFilter only affects "all" (no-op for veg/nonveg).
-const filteredItems = computed(() => {
+// ── Logic for Menu Filtering (Local Search + Semantic Search Results) ──────────
+const localFilteredItems = computed(() => {
   const q = menuQuery.value.trim().toLowerCase()
   return menuItems.value
     .filter((i) => showUnavailable.value ? true : i.is_available)
     .filter((i) => (q ? i.name.toLowerCase().includes(q) : true))
 })
 
+const filteredItems = computed(() => {
+  const q = menuQuery.value.trim()
+  // If search query is short, use normal list
+  if (q.length < 2) return localFilteredItems.value
+  
+  // If we have AI results, use them, otherwise fallback to local
+  if (semanticError.value || semanticResults.value.length === 0) return localFilteredItems.value
+  
+  return semanticResults.value.filter((i) => (showUnavailable.value ? true : i.is_available))
+})
 
 type SemanticSearchDish = {
   id: string
@@ -679,6 +657,7 @@ watch(menuQuery, (value) => {
     runSemanticSearch(query)
   }, 350)
 })
+
 const summaryCards = computed(() => [
   { label: 'Total Revenue', value: dashStats.value ? '₹' + dashStats.value.total_revenue.toLocaleString('en-IN') : '₹0', helper: 'Last 30 days' },
   { label: 'Total Orders',  value: dashStats.value ? String(dashStats.value.total_orders) : '0', helper: 'Last 30 days' },
@@ -741,22 +720,14 @@ function openNewItem() {
   isModalOpen.value = true
 }
 
-// raw_materials from DB can be:
-//   null
-//   [] (empty array)
-//   [{name, quantity}, ...]  (correct format)
-//   {"ingredients": ["flour", "butter"]}  (legacy dict format)
-//   {"ingredients": [{name, quantity}]}   (legacy dict with objects)
 function normaliseRawMaterials(raw: unknown): RawMaterial[] {
   if (!raw) return []
-  // Already a proper array of objects
   if (Array.isArray(raw)) {
     return raw.map((r) => {
       if (typeof r === 'string') return { name: r, quantity: '' }
       return { name: String(r?.name ?? ''), quantity: String(r?.quantity ?? '') }
     })
   }
-  // Dict format: { ingredients: [...] }
   if (typeof raw === 'object') {
     const dict = raw as Record<string, unknown>
     const list = dict.ingredients ?? dict.items ?? dict.raw_materials ?? Object.values(dict)[0]
@@ -785,7 +756,6 @@ function openEditItem(item: MenuItem) {
 }
 
 function closeModal() { isModalOpen.value = false }
-
 function addRawMaterial()           { draft.raw_materials.push({ name: '', quantity: '' }) }
 function removeRawMaterial(i: number) { draft.raw_materials.splice(i, 1) }
 
@@ -800,9 +770,9 @@ function onImageUpload(event: Event) {
 }
 
 async function saveItem() {
-  if (!draft.name.trim())    { modalError.value = 'Name is required.';           return }
-  if (draft.price <= 0)      { modalError.value = 'Price must be greater than 0.'; return }
-  if (!restaurantId.value)   { modalError.value = 'Restaurant ID missing.';       return }
+  if (!draft.name.trim())     { modalError.value = 'Name is required.';            return }
+  if (draft.price <= 0)       { modalError.value = 'Price must be greater than 0.'; return }
+  if (!restaurantId.value)    { modalError.value = 'Restaurant ID missing.';        return }
 
   modalError.value = ''
   saving.value = true
@@ -819,12 +789,10 @@ async function saveItem() {
 
   try {
     if (draft.id) {
-      // Update
       const { data } = await api.put<MenuItem>(`/manager/menu/${draft.id}`, payload)
       const idx = menuItems.value.findIndex((i) => i.id === draft.id)
       if (idx >= 0) menuItems.value[idx] = data
     } else {
-      // Create
       const { data } = await api.post<MenuItem>('/manager/menu', payload)
       menuItems.value.push(data)
     }
@@ -1032,7 +1000,7 @@ type Bill = {
   payment_status: boolean; order_id: string; table_no: number | null
   customer_ph_no: string; order_group_id: string | null
 }
-const bills        = ref<Bill[]>([])
+const bills         = ref<Bill[]>([])
 const billsLoading = ref(false)
 
 async function loadBills() {
@@ -1054,22 +1022,18 @@ watch(activeSectionId, (id) => {
 watch(dashLoading, async (loading) => {
   if (!loading && dashStats.value) {
     await nextTick()
-    await nextTick() // two ticks: first renders v-else, second mounts canvas
+    await nextTick() 
     renderLineChart()
     renderStatusChart()
     renderTopItemsChart()
   }
 })
-type ManagerCampaignPreview = {
-  phone: string
-  restaurant_id: string
-  restaurant_name: string
-  order_count: number
-  top_dishes: string[]
-  generated_message: string
-  max_chars: number
-}
 
+// ── Marketing Logic ───────────────────────────────────────────────────────────
+type ManagerCampaignPreview = {
+  phone: string; restaurant_id: string; restaurant_name: string;
+  order_count: number; top_dishes: string[]; generated_message: string; max_chars: number
+}
 const campaignPhone = ref('7352075812')
 const campaignPreview = ref<ManagerCampaignPreview | null>(null)
 const campaignLoading = ref(false)
@@ -1078,25 +1042,11 @@ const campaignError = ref('')
 const campaignSuccess = ref('')
 
 type ManagerBroadcastPreview = {
-  brief: string
-  generated_message: string
-  recipients: string[]
-  recipient_count: number
-  min_words: number
-  max_words: number
+  brief: string; generated_message: string; recipients: string[]; recipient_count: number;
+  min_words: number; max_words: number
 }
-
-type ManagerBroadcastSendResponse = {
-  sent: boolean
-  provider: string
-  sent_count: number
-  recipients: string[]
-  generated_message: string
-}
-
 const BROADCAST_MIN_WORDS = 10
 const BROADCAST_MAX_WORDS = 15
-
 const broadcastBrief = ref('Hot Chocolate at 25% discount')
 const broadcastPreview = ref<ManagerBroadcastPreview | null>(null)
 const broadcastLoading = ref(false)
@@ -1108,101 +1058,68 @@ function normalizeCampaignPhone(raw: string): string {
   const digits = raw.replace(/\D/g, '')
   if (digits.length === 10) return `+91${digits}`
   if (digits.length === 12 && digits.startsWith('91')) return `+${digits}`
-  if (raw.trim().startsWith('+')) return raw.trim()
   return raw.trim()
 }
 
 async function previewCampaign() {
-  campaignError.value = ''
-  campaignSuccess.value = ''
-  campaignLoading.value = true
+  campaignError.value = ''; campaignSuccess.value = ''; campaignLoading.value = true
   try {
     const phone = normalizeCampaignPhone(campaignPhone.value)
-    const { data } = await api.post<ManagerCampaignPreview>('/manager/marketing/preview', {
-      phone,
-    })
+    const { data } = await api.post<ManagerCampaignPreview>('/manager/marketing/preview', { phone })
     campaignPreview.value = data
-  } catch (e: unknown) {
-    const err = e as { response?: { data?: { detail?: string } } }
-    campaignError.value = err?.response?.data?.detail ?? 'Failed to generate campaign message.'
+  } catch (e: any) {
+    campaignError.value = e?.response?.data?.detail ?? 'Failed to generate message.'
     campaignPreview.value = null
-  } finally {
-    campaignLoading.value = false
-  }
+  } finally { campaignLoading.value = false }
 }
 
 async function sendCampaign() {
-  campaignError.value = ''
-  campaignSuccess.value = ''
-  campaignSending.value = true
+  campaignError.value = ''; campaignSuccess.value = ''; campaignSending.value = true
   try {
     const phone = normalizeCampaignPhone(campaignPhone.value)
-    const { data } = await api.post('/manager/marketing/send', {
-      phone,
-    })
-    campaignSuccess.value = `Message sent successfully via ${data.provider}.`
-  } catch (e: unknown) {
-    const err = e as { response?: { data?: { detail?: string } } }
-    campaignError.value = err?.response?.data?.detail ?? 'Failed to send campaign SMS.'
-  } finally {
-    campaignSending.value = false
-  }
+    const { data } = await api.post('/manager/marketing/send', { phone })
+    campaignSuccess.value = `Sent successfully via ${data.provider}.`
+  } catch (e: any) {
+    campaignError.value = e?.response?.data?.detail ?? 'Failed to send SMS.'
+  } finally { campaignSending.value = false }
 }
 
-function countWords(message: string): number {
-  const normalized = message.replace(/\s+/g, ' ').trim()
-  if (!normalized) return 0
-  return normalized.split(' ').length
+function countWords(msg: string): number {
+  return msg.trim().split(/\s+/).length
 }
 
 async function previewBroadcastCampaign() {
-  broadcastError.value = ''
-  broadcastSuccess.value = ''
-
-  const brief = broadcastBrief.value.trim()
-  if (!brief) {
-    broadcastPreview.value = null
-    broadcastError.value = 'Please enter a campaign brief before generating a message.'
-    return
+  broadcastError.value = ''; broadcastSuccess.value = '';
+  if (!broadcastBrief.value.trim()) {
+    broadcastError.value = 'Please enter a campaign brief.'; return
   }
-
   broadcastLoading.value = true
   try {
-    const { data } = await api.post<ManagerBroadcastPreview>('/manager/marketing/broadcast/preview', {
-      brief,
-    })
+    const { data } = await api.post<ManagerBroadcastPreview>('/manager/marketing/broadcast/preview', { brief: broadcastBrief.value.trim() })
     broadcastPreview.value = data
-  } catch (e: unknown) {
-    const err = e as { response?: { data?: { detail?: string } } }
-    broadcastPreview.value = null
-    broadcastError.value = err?.response?.data?.detail ?? 'Failed to generate broadcast message preview.'
-  } finally {
-    broadcastLoading.value = false
-  }
+  } catch (e: any) {
+    broadcastError.value = e?.response?.data?.detail ?? 'Failed preview.'
+  } finally { broadcastLoading.value = false }
 }
 
 async function sendBroadcastCampaign() {
-  broadcastError.value = ''
-  broadcastSuccess.value = ''
-
-  if (!broadcastPreview.value) {
-    broadcastError.value = 'Generate a preview before sending.'
-    return
-  }
-
+  broadcastError.value = ''; broadcastSuccess.value = '';
+  if (!broadcastPreview.value) return
   broadcastSending.value = true
   try {
-    const brief = broadcastPreview.value.brief || broadcastBrief.value.trim()
-    const { data } = await api.post<ManagerBroadcastSendResponse>('/manager/marketing/broadcast/send', {
-      brief,
-    })
-    broadcastSuccess.value = `Broadcast sent to ${data.sent_count} recipient(s) via ${data.provider}.`
-  } catch (e: unknown) {
-    const err = e as { response?: { data?: { detail?: string } } }
-    broadcastError.value = err?.response?.data?.detail ?? 'Failed to send broadcast SMS.'
-  } finally {
-    broadcastSending.value = false
-  }
+    const { data } = await api.post('/manager/marketing/broadcast/send', { brief: broadcastBrief.value.trim() })
+    broadcastSuccess.value = `Sent to ${data.sent_count} recipients via ${data.provider}.`
+  } catch (e: any) {
+    broadcastError.value = e?.response?.data?.detail ?? 'Failed send.'
+  } finally { broadcastSending.value = false }
 }
+
 onMounted(() => { loadMenu(); loadDashboard() })
+
+onUnmounted(() => {
+  if (semanticSearchTimer) clearTimeout(semanticSearchTimer)
+  lineChart?.destroy()
+  statusChart?.destroy()
+  topItemsChart?.destroy()
+})
 </script>

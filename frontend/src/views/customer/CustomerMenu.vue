@@ -62,7 +62,19 @@
               <h2 class="text-base font-semibold text-gray-900">Menu</h2>
               <p class="text-sm text-gray-500">
                 Category: <span class="font-medium text-gray-700">{{ selectedCategoryName }}</span>
-                • {{ filteredDishes.length }} item(s)
+                • {{ displayedDishes.length }} item(s)
+              </p>
+              <p v-if="semanticActive" class="text-xs text-indigo-600 mt-1">
+                Semantic search active for "{{ menuQuery.trim() }}"
+              </p>
+              <p v-if="semanticError" class="text-xs text-amber-600 mt-1">
+                {{ semanticError }}. Showing normal search results.
+              </p>
+              <p v-if="semanticFallbackMode" class="text-xs text-amber-600 mt-1">
+                Embedding mode is unavailable right now; using fallback text search.
+              </p>
+              <p v-if="menuLoadError" class="text-xs text-rose-600 mt-1">
+                {{ menuLoadError }}
               </p>
             </div>
 
@@ -106,7 +118,7 @@
           <div class="p-5">
             <div class="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
               <div
-                v-for="dish in filteredDishes"
+                v-for="dish in displayedDishes"
                 :key="dish.id"
                 class="rounded-2xl border border-gray-200 bg-white p-4 text-left transition hover:bg-gray-50 hover:border-indigo-200"
               >
@@ -118,11 +130,19 @@
 
                   <span
                     class="shrink-0 inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium"
-                    :class="dish.isVeg ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'"
+                    :class="dish.isVeg === true
+                      ? 'bg-green-50 text-green-700 border border-green-200'
+                      : dish.isVeg === false
+                        ? 'bg-red-50 text-red-700 border border-red-200'
+                        : 'bg-gray-50 text-gray-700 border border-gray-200'"
                   >
-                    {{ dish.isVeg ? 'Veg' : 'Non-Veg' }}
+                    {{ dish.isVeg === true ? 'Veg' : dish.isVeg === false ? 'Non-Veg' : 'Recommended' }}
                   </span>
                 </div>
+
+                <p v-if="dish.similarity !== undefined" class="mt-2 text-xs text-indigo-600">
+                  Match: {{ Math.round(dish.similarity * 100) }}%
+                </p>
 
                 <button
                   type="button"
@@ -133,8 +153,8 @@
                 </button>
               </div>
 
-              <div v-if="filteredDishes.length === 0" class="col-span-full text-center text-sm text-gray-500 py-10">
-                No dishes found.
+              <div v-if="displayedDishes.length === 0" class="col-span-full text-center text-sm text-gray-500 py-10">
+                {{ semanticActive ? (semanticLoading ? 'Searching dishes...' : 'No matching dishes found.') : 'No dishes found.' }}
               </div>
             </div>
           </div>
@@ -145,8 +165,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue"
+import { computed, onMounted, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
+import { api } from "../../composables/useApi"
 import { useCart } from "../../stores/cart"
 
 type VegFilter = "all" | "veg" | "nonveg"
@@ -160,8 +181,31 @@ type Dish = {
   id: string
   name: string
   categoryId: string
-  isVeg: boolean
+  isVeg: boolean | null
   price: number
+  similarity?: number
+}
+
+type SemanticSearchDish = {
+  id: string
+  name: string
+  price: number
+  similarity: number
+}
+
+type SemanticSearchResponse = {
+  query: string
+  results: SemanticSearchDish[]
+}
+
+type BackendMenuDish = {
+  id: string
+  name: string
+  price: number
+}
+
+type AiHealthResponse = {
+  openai_check_ok: boolean
 }
 
 const route = useRoute()
@@ -170,24 +214,20 @@ const cart = useCart()
 
 const tableNumber = computed(() => route.query.table)
 
-const categories = ref<Category[]>([
-  { id: "starters", name: "Starters" },
-  { id: "main", name: "Main Course" },
-  { id: "tandoori", name: "Tandoori" },
-  { id: "bread", name: "Bread/Roti" },
-  { id: "mocktails", name: "Mock tails" },
-  { id: "desserts", name: "Deserts" },
-])
+const categories = ref<Category[]>([{ id: "all", name: "All Dishes" }])
 
-const dishes = ref<Dish[]>([
-  { id: "dish-001", name: "Paneer Tikka", categoryId: "starters", isVeg: true, price: 289 },
-  { id: "dish-002", name: "Chicken Tandoori", categoryId: "tandoori", isVeg: false, price: 399 },
-  { id: "dish-003", name: "Veg Biryani", categoryId: "main", isVeg: true, price: 319 },
-])
+const dishes = ref<Dish[]>([])
 
-const selectedCategoryId = ref<string>(categories.value[0]?.id ?? "starters")
+const selectedCategoryId = ref<string>(categories.value[0]?.id ?? "all")
 const vegFilter = ref<VegFilter>("all")
 const menuQuery = ref("")
+const semanticResults = ref<Dish[]>([])
+const semanticLoading = ref(false)
+const semanticError = ref("")
+const menuLoadError = ref("")
+const semanticFallbackMode = ref(false)
+const restaurantId = localStorage.getItem("restaurant_id")
+let semanticSearchTimer: ReturnType<typeof setTimeout> | null = null
 
 const selectedCategoryName = computed(() => {
   return categories.value.find((c) => c.id === selectedCategoryId.value)?.name ?? "Menu"
@@ -197,7 +237,7 @@ const filteredDishes = computed(() => {
   const q = menuQuery.value.trim().toLowerCase()
 
   return dishes.value
-    .filter((d) => d.categoryId === selectedCategoryId.value)
+    .filter((d) => selectedCategoryId.value === "all" || d.categoryId === selectedCategoryId.value)
     .filter((d) => {
       if (vegFilter.value === "all") return true
       if (vegFilter.value === "veg") return d.isVeg
@@ -206,7 +246,103 @@ const filteredDishes = computed(() => {
     .filter((d) => (q ? d.name.toLowerCase().includes(q) : true))
 })
 
+const semanticActive = computed(() => menuQuery.value.trim().length >= 2)
+
+const displayedDishes = computed(() => {
+  if (!semanticActive.value) return filteredDishes.value
+  if (semanticError.value || semanticResults.value.length === 0) return filteredDishes.value
+
+  return semanticResults.value.filter((d) => {
+    if (vegFilter.value === "all") return true
+    if (vegFilter.value === "veg") return d.isVeg === true
+    return d.isVeg === false
+  })
+})
+
+async function runSemanticSearch(query: string) {
+  semanticLoading.value = true
+  semanticError.value = ""
+  try {
+    const { data } = await api.get<SemanticSearchResponse>("/ai/semantic/search", {
+      params: {
+        query,
+        restaurant_id: restaurantId ?? undefined,
+        limit: 12,
+      },
+    })
+    semanticResults.value = data.results.map((row) => ({
+      id: row.id,
+      name: row.name,
+      categoryId: selectedCategoryId.value,
+      isVeg: null,
+      price: row.price,
+      similarity: row.similarity,
+    }))
+  } catch {
+    semanticError.value = "Semantic search unavailable right now"
+    semanticResults.value = []
+  } finally {
+    semanticLoading.value = false
+  }
+}
+
+async function loadMenuFromBackend() {
+  if (!restaurantId) {
+    menuLoadError.value = "Restaurant is not selected. Please open menu via restaurant QR link."
+    dishes.value = []
+    return
+  }
+
+  menuLoadError.value = ""
+  try {
+    const { data } = await api.get<BackendMenuDish[]>(`/customer/menu/${restaurantId}`)
+    dishes.value = data.map((row) => ({
+      id: row.id,
+      name: row.name,
+      categoryId: "all",
+      isVeg: null,
+      price: Number(row.price),
+    }))
+  } catch {
+    menuLoadError.value = "Unable to load menu from backend right now."
+    dishes.value = []
+  }
+}
+
+async function checkSemanticMode() {
+  try {
+    const { data } = await api.get<AiHealthResponse>("/ai/health", {
+      params: { deep_openai_check: true },
+    })
+    semanticFallbackMode.value = !data.openai_check_ok
+  } catch {
+    semanticFallbackMode.value = false
+  }
+}
+
+onMounted(async () => {
+  await loadMenuFromBackend()
+  await checkSemanticMode()
+})
+
+watch(menuQuery, (value) => {
+  const query = value.trim()
+  if (semanticSearchTimer) clearTimeout(semanticSearchTimer)
+
+  if (query.length < 2) {
+    semanticResults.value = []
+    semanticError.value = ""
+    semanticLoading.value = false
+    return
+  }
+
+  semanticSearchTimer = setTimeout(() => {
+    runSemanticSearch(query)
+  }, 350)
+})
+
 function dishCount(categoryId: string) {
+  if (categoryId === "all") return dishes.value.length
   return dishes.value.filter((d) => d.categoryId === categoryId).length
 }
 </script>
