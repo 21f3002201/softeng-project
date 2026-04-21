@@ -1,0 +1,30 @@
+[
+  {
+    "id": "s-001",
+    "name": "Aditi Sharma",
+    "role": "Waitstaff",
+    "status": "Online",
+    "email": "aditi@restroops.com"
+  },
+  {
+    "id": "s-002",
+    "name": "Rahul Mehta",
+    "role": "Kitchen",
+    "status": "Offline",
+    "email": "rahul@restroops.com"
+  },
+  {
+    "id": "s-003",
+    "name": "Sara Khan",
+    "role": "Cashier",
+    "status": "Online",
+    "email": "sara@restroops.com"
+  },
+  {
+    "id": "s-004",
+    "name": "Vikram Singh",
+    "role": "Manager",
+    "status": "On Leave",
+    "email": "vikram@restroops.com"
+  }
+]

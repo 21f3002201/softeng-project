@@ -1,0 +1,14 @@
+[
+  { "id": "T1", "status": "Empty" },
+  { "id": "T2", "status": "Empty" },
+  { "id": "T3", "status": "Occupied" },
+  { "id": "T4", "status": "Empty" },
+  { "id": "T5", "status": "Occupied" },
+  { "id": "T6", "status": "Empty" },
+  { "id": "T7", "status": "Empty" },
+  { "id": "T8", "status": "Empty" },
+  { "id": "T9", "status": "Empty" },
+  { "id": "T10", "status": "Empty" },
+  { "id": "T11", "status": "Empty" },
+  { "id": "T12", "status": "Empty" }
+]

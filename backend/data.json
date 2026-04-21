@@ -1,0 +1,242 @@
+[
+    {
+        "name": "Apollo fish",
+        "description": "Spicy starter",
+        "price": 250,
+        "is_available": false,
+        "raw_materials": [
+            {
+                "name": "Fish",
+                "quantity": "250gm"
+            }
+        ]
+    },
+    {
+        "name": "Cold Coffee",
+        "description": "Chilled coffee blended with milk and ice cream",
+        "price": 150,
+        "is_available": true,
+        "raw_materials": [
+            {
+                "name": "coffee",
+                "quantity": ""
+            },
+            {
+                "name": "milk",
+                "quantity": ""
+            },
+            {
+                "name": "sugar",
+                "quantity": ""
+            },
+            {
+                "name": "ice cream",
+                "quantity": ""
+            }
+        ]
+    },
+    {
+        "name": "Masala Dosa",
+        "description": "Crispy dosa filled with spiced potato filling",
+        "price": 120,
+        "is_available": true,
+        "raw_materials": [
+            {
+                "name": "rice batter",
+                "quantity": ""
+            },
+            {
+                "name": "potato",
+                "quantity": ""
+            },
+            {
+                "name": "spices",
+                "quantity": ""
+            }
+        ]
+    },
+    {
+        "name": "Butter Naan",
+        "description": "Soft Indian bread brushed with butter",
+        "price": 40,
+        "is_available": true,
+        "raw_materials": [
+            {
+                "name": "flour",
+                "quantity": ""
+            },
+            {
+                "name": "butter",
+                "quantity": ""
+            },
+            {
+                "name": "yeast",
+                "quantity": ""
+            }
+        ]
+    },
+    {
+        "name": "Chocolate Brownie",
+        "description": "Rich chocolate brownie served warm",
+        "price": 130,
+        "is_available": true,
+        "raw_materials": [
+            {
+                "name": "chocolate",
+                "quantity": ""
+            },
+            {
+                "name": "flour",
+                "quantity": ""
+            },
+            {
+                "name": "sugar",
+                "quantity": ""
+            },
+            {
+                "name": "butter",
+                "quantity": ""
+            }
+        ]
+    },
+    {
+        "name": "Chicken Biryani",
+        "description": "Flavorful biryani with tender chicken pieces",
+        "price": 260,
+        "is_available": true,
+        "raw_materials": [
+            {
+                "name": "rice",
+                "quantity": ""
+            },
+            {
+                "name": "chicken",
+                "quantity": ""
+            },
+            {
+                "name": "spices",
+                "quantity": ""
+            },
+            {
+                "name": "oil",
+                "quantity": ""
+            }
+        ]
+    },
+    {
+        "name": "Veg Biryani",
+        "description": "Aromatic basmati rice cooked with vegetables and spices",
+        "price": 180,
+        "is_available": true,
+        "raw_materials": [
+            {
+                "name": "rice",
+                "quantity": ""
+            },
+            {
+                "name": "vegetables",
+                "quantity": ""
+            },
+            {
+                "name": "spices",
+                "quantity": ""
+            },
+            {
+                "name": "oil",
+                "quantity": ""
+            }
+        ]
+    },
+    {
+        "name": "Margherita Pizza",
+        "description": "Classic pizza with fresh mozzarella, tomatoes, and basil",
+        "price": 249,
+        "is_available": true,
+        "raw_materials": [
+            {
+                "name": "flour",
+                "quantity": ""
+            },
+            {
+                "name": "cheese",
+                "quantity": ""
+            },
+            {
+                "name": "tomato",
+                "quantity": ""
+            },
+            {
+                "name": "basil",
+                "quantity": ""
+            }
+        ]
+    },
+    {
+        "name": "Veg Hakka Noodles",
+        "description": "Stir-fried noodles with vegetables",
+        "price": 170,
+        "is_available": true,
+        "raw_materials": [
+            {
+                "name": "noodles",
+                "quantity": ""
+            },
+            {
+                "name": "vegetables",
+                "quantity": ""
+            },
+            {
+                "name": "soy sauce",
+                "quantity": ""
+            }
+        ]
+    },
+    {
+        "name": "Tes",
+        "description": "asd",
+        "price": 900,
+        "is_available": false,
+        "raw_materials": [
+            {
+                "name": "in",
+                "quantity": "100"
+            }
+        ]
+    },
+    {
+        "name": "Paneer Butter Masala",
+        "description": "Creamy tomato gravy with soft paneer cubes",
+        "price": 220,
+        "is_available": true,
+        "raw_materials": [
+            {
+                "name": "in",
+                "quantity": "100"
+            }
+        ]
+    },
+    {
+        "name": "Grilled Sandwich",
+        "description": "Toasted sandwich with veggies and cheese",
+        "price": 110,
+        "is_available": true,
+        "raw_materials": [
+            {
+                "name": "bread",
+                "quantity": ""
+            },
+            {
+                "name": "cheese",
+                "quantity": ""
+            },
+            {
+                "name": "vegetables",
+                "quantity": ""
+            },
+            {
+                "name": "butter",
+                "quantity": ""
+            }
+        ]
+    }
+]

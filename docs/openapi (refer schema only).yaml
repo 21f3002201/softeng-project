@@ -1,0 +1,2214 @@
+---
+swagger: '2.0'
+info:
+  description: ''
+  title: standard public schema
+  version: '14.4'
+host: ezqeadgxlscjrmjgxgii.supabase.co:443
+basePath: "/"
+schemes:
+- https
+consumes:
+- application/json
+- application/vnd.pgrst.object+json;nulls=stripped
+- application/vnd.pgrst.object+json
+- text/csv
+produces:
+- application/json
+- application/vnd.pgrst.object+json;nulls=stripped
+- application/vnd.pgrst.object+json
+- text/csv
+paths:
+  "/":
+    get:
+      produces:
+      - application/openapi+json
+      - application/json
+      responses:
+        '200':
+          description: OK
+      summary: OpenAPI description (this document)
+      tags:
+      - Introspection
+  "/tables":
+    get:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.tables.id"
+      - "$ref": "#/parameters/rowFilter.tables.restaurant_id"
+      - "$ref": "#/parameters/rowFilter.tables.table_no"
+      - "$ref": "#/parameters/rowFilter.tables.capacity"
+      - "$ref": "#/parameters/rowFilter.tables.status"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/order"
+      - "$ref": "#/parameters/range"
+      - "$ref": "#/parameters/rangeUnit"
+      - "$ref": "#/parameters/offset"
+      - "$ref": "#/parameters/limit"
+      - "$ref": "#/parameters/preferCount"
+      responses:
+        '200':
+          description: OK
+          schema:
+            items:
+              "$ref": "#/definitions/tables"
+            type: array
+        '206':
+          description: Partial Content
+      tags:
+      - tables
+    post:
+      parameters:
+      - "$ref": "#/parameters/body.tables"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/preferPost"
+      responses:
+        '201':
+          description: Created
+      tags:
+      - tables
+    delete:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.tables.id"
+      - "$ref": "#/parameters/rowFilter.tables.restaurant_id"
+      - "$ref": "#/parameters/rowFilter.tables.table_no"
+      - "$ref": "#/parameters/rowFilter.tables.capacity"
+      - "$ref": "#/parameters/rowFilter.tables.status"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - tables
+    patch:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.tables.id"
+      - "$ref": "#/parameters/rowFilter.tables.restaurant_id"
+      - "$ref": "#/parameters/rowFilter.tables.table_no"
+      - "$ref": "#/parameters/rowFilter.tables.capacity"
+      - "$ref": "#/parameters/rowFilter.tables.status"
+      - "$ref": "#/parameters/body.tables"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - tables
+  "/menu":
+    get:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.menu.id"
+      - "$ref": "#/parameters/rowFilter.menu.restaurant_id"
+      - "$ref": "#/parameters/rowFilter.menu.name"
+      - "$ref": "#/parameters/rowFilter.menu.description"
+      - "$ref": "#/parameters/rowFilter.menu.price"
+      - "$ref": "#/parameters/rowFilter.menu.is_available"
+      - "$ref": "#/parameters/rowFilter.menu.image_url"
+      - "$ref": "#/parameters/rowFilter.menu.updated_at"
+      - "$ref": "#/parameters/rowFilter.menu.is_deleted"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/order"
+      - "$ref": "#/parameters/range"
+      - "$ref": "#/parameters/rangeUnit"
+      - "$ref": "#/parameters/offset"
+      - "$ref": "#/parameters/limit"
+      - "$ref": "#/parameters/preferCount"
+      responses:
+        '200':
+          description: OK
+          schema:
+            items:
+              "$ref": "#/definitions/menu"
+            type: array
+        '206':
+          description: Partial Content
+      tags:
+      - menu
+    post:
+      parameters:
+      - "$ref": "#/parameters/body.menu"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/preferPost"
+      responses:
+        '201':
+          description: Created
+      tags:
+      - menu
+    delete:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.menu.id"
+      - "$ref": "#/parameters/rowFilter.menu.restaurant_id"
+      - "$ref": "#/parameters/rowFilter.menu.name"
+      - "$ref": "#/parameters/rowFilter.menu.description"
+      - "$ref": "#/parameters/rowFilter.menu.price"
+      - "$ref": "#/parameters/rowFilter.menu.is_available"
+      - "$ref": "#/parameters/rowFilter.menu.image_url"
+      - "$ref": "#/parameters/rowFilter.menu.updated_at"
+      - "$ref": "#/parameters/rowFilter.menu.is_deleted"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - menu
+    patch:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.menu.id"
+      - "$ref": "#/parameters/rowFilter.menu.restaurant_id"
+      - "$ref": "#/parameters/rowFilter.menu.name"
+      - "$ref": "#/parameters/rowFilter.menu.description"
+      - "$ref": "#/parameters/rowFilter.menu.price"
+      - "$ref": "#/parameters/rowFilter.menu.is_available"
+      - "$ref": "#/parameters/rowFilter.menu.image_url"
+      - "$ref": "#/parameters/rowFilter.menu.updated_at"
+      - "$ref": "#/parameters/rowFilter.menu.is_deleted"
+      - "$ref": "#/parameters/body.menu"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - menu
+  "/bills":
+    get:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.bills.id"
+      - "$ref": "#/parameters/rowFilter.bills.created_at"
+      - "$ref": "#/parameters/rowFilter.bills.restaurant_id"
+      - "$ref": "#/parameters/rowFilter.bills.staff_id"
+      - "$ref": "#/parameters/rowFilter.bills.total_amount"
+      - "$ref": "#/parameters/rowFilter.bills.tax_amount"
+      - "$ref": "#/parameters/rowFilter.bills.discount_amount"
+      - "$ref": "#/parameters/rowFilter.bills.final_amount"
+      - "$ref": "#/parameters/rowFilter.bills.payment_method"
+      - "$ref": "#/parameters/rowFilter.bills.payment_status"
+      - "$ref": "#/parameters/rowFilter.bills.user_id"
+      - "$ref": "#/parameters/rowFilter.bills.updated_at"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/order"
+      - "$ref": "#/parameters/range"
+      - "$ref": "#/parameters/rangeUnit"
+      - "$ref": "#/parameters/offset"
+      - "$ref": "#/parameters/limit"
+      - "$ref": "#/parameters/preferCount"
+      responses:
+        '200':
+          description: OK
+          schema:
+            items:
+              "$ref": "#/definitions/bills"
+            type: array
+        '206':
+          description: Partial Content
+      tags:
+      - bills
+    post:
+      parameters:
+      - "$ref": "#/parameters/body.bills"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/preferPost"
+      responses:
+        '201':
+          description: Created
+      tags:
+      - bills
+    delete:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.bills.id"
+      - "$ref": "#/parameters/rowFilter.bills.created_at"
+      - "$ref": "#/parameters/rowFilter.bills.restaurant_id"
+      - "$ref": "#/parameters/rowFilter.bills.staff_id"
+      - "$ref": "#/parameters/rowFilter.bills.total_amount"
+      - "$ref": "#/parameters/rowFilter.bills.tax_amount"
+      - "$ref": "#/parameters/rowFilter.bills.discount_amount"
+      - "$ref": "#/parameters/rowFilter.bills.final_amount"
+      - "$ref": "#/parameters/rowFilter.bills.payment_method"
+      - "$ref": "#/parameters/rowFilter.bills.payment_status"
+      - "$ref": "#/parameters/rowFilter.bills.user_id"
+      - "$ref": "#/parameters/rowFilter.bills.updated_at"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - bills
+    patch:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.bills.id"
+      - "$ref": "#/parameters/rowFilter.bills.created_at"
+      - "$ref": "#/parameters/rowFilter.bills.restaurant_id"
+      - "$ref": "#/parameters/rowFilter.bills.staff_id"
+      - "$ref": "#/parameters/rowFilter.bills.total_amount"
+      - "$ref": "#/parameters/rowFilter.bills.tax_amount"
+      - "$ref": "#/parameters/rowFilter.bills.discount_amount"
+      - "$ref": "#/parameters/rowFilter.bills.final_amount"
+      - "$ref": "#/parameters/rowFilter.bills.payment_method"
+      - "$ref": "#/parameters/rowFilter.bills.payment_status"
+      - "$ref": "#/parameters/rowFilter.bills.user_id"
+      - "$ref": "#/parameters/rowFilter.bills.updated_at"
+      - "$ref": "#/parameters/body.bills"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - bills
+  "/restaurants":
+    get:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.restaurants.id"
+      - "$ref": "#/parameters/rowFilter.restaurants.name"
+      - "$ref": "#/parameters/rowFilter.restaurants.address"
+      - "$ref": "#/parameters/rowFilter.restaurants.ph_no"
+      - "$ref": "#/parameters/rowFilter.restaurants.no_of_employees"
+      - "$ref": "#/parameters/rowFilter.restaurants.created_at"
+      - "$ref": "#/parameters/rowFilter.restaurants.blocked"
+      - "$ref": "#/parameters/rowFilter.restaurants.city"
+      - "$ref": "#/parameters/rowFilter.restaurants.state"
+      - "$ref": "#/parameters/rowFilter.restaurants.pincode"
+      - "$ref": "#/parameters/rowFilter.restaurants.email"
+      - "$ref": "#/parameters/rowFilter.restaurants.opening_time"
+      - "$ref": "#/parameters/rowFilter.restaurants.closing_time"
+      - "$ref": "#/parameters/rowFilter.restaurants.manager_name"
+      - "$ref": "#/parameters/rowFilter.restaurants.manager_email"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/order"
+      - "$ref": "#/parameters/range"
+      - "$ref": "#/parameters/rangeUnit"
+      - "$ref": "#/parameters/offset"
+      - "$ref": "#/parameters/limit"
+      - "$ref": "#/parameters/preferCount"
+      responses:
+        '200':
+          description: OK
+          schema:
+            items:
+              "$ref": "#/definitions/restaurants"
+            type: array
+        '206':
+          description: Partial Content
+      tags:
+      - restaurants
+    post:
+      parameters:
+      - "$ref": "#/parameters/body.restaurants"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/preferPost"
+      responses:
+        '201':
+          description: Created
+      tags:
+      - restaurants
+    delete:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.restaurants.id"
+      - "$ref": "#/parameters/rowFilter.restaurants.name"
+      - "$ref": "#/parameters/rowFilter.restaurants.address"
+      - "$ref": "#/parameters/rowFilter.restaurants.ph_no"
+      - "$ref": "#/parameters/rowFilter.restaurants.no_of_employees"
+      - "$ref": "#/parameters/rowFilter.restaurants.created_at"
+      - "$ref": "#/parameters/rowFilter.restaurants.blocked"
+      - "$ref": "#/parameters/rowFilter.restaurants.city"
+      - "$ref": "#/parameters/rowFilter.restaurants.state"
+      - "$ref": "#/parameters/rowFilter.restaurants.pincode"
+      - "$ref": "#/parameters/rowFilter.restaurants.email"
+      - "$ref": "#/parameters/rowFilter.restaurants.opening_time"
+      - "$ref": "#/parameters/rowFilter.restaurants.closing_time"
+      - "$ref": "#/parameters/rowFilter.restaurants.manager_name"
+      - "$ref": "#/parameters/rowFilter.restaurants.manager_email"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - restaurants
+    patch:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.restaurants.id"
+      - "$ref": "#/parameters/rowFilter.restaurants.name"
+      - "$ref": "#/parameters/rowFilter.restaurants.address"
+      - "$ref": "#/parameters/rowFilter.restaurants.ph_no"
+      - "$ref": "#/parameters/rowFilter.restaurants.no_of_employees"
+      - "$ref": "#/parameters/rowFilter.restaurants.created_at"
+      - "$ref": "#/parameters/rowFilter.restaurants.blocked"
+      - "$ref": "#/parameters/rowFilter.restaurants.city"
+      - "$ref": "#/parameters/rowFilter.restaurants.state"
+      - "$ref": "#/parameters/rowFilter.restaurants.pincode"
+      - "$ref": "#/parameters/rowFilter.restaurants.email"
+      - "$ref": "#/parameters/rowFilter.restaurants.opening_time"
+      - "$ref": "#/parameters/rowFilter.restaurants.closing_time"
+      - "$ref": "#/parameters/rowFilter.restaurants.manager_name"
+      - "$ref": "#/parameters/rowFilter.restaurants.manager_email"
+      - "$ref": "#/parameters/body.restaurants"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - restaurants
+  "/staff":
+    get:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.staff.id"
+      - "$ref": "#/parameters/rowFilter.staff.name"
+      - "$ref": "#/parameters/rowFilter.staff.role"
+      - "$ref": "#/parameters/rowFilter.staff.email"
+      - "$ref": "#/parameters/rowFilter.staff.salary"
+      - "$ref": "#/parameters/rowFilter.staff.hire_date"
+      - "$ref": "#/parameters/rowFilter.staff.status"
+      - "$ref": "#/parameters/rowFilter.staff.restaurant_id"
+      - "$ref": "#/parameters/rowFilter.staff.is_deleted"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/order"
+      - "$ref": "#/parameters/range"
+      - "$ref": "#/parameters/rangeUnit"
+      - "$ref": "#/parameters/offset"
+      - "$ref": "#/parameters/limit"
+      - "$ref": "#/parameters/preferCount"
+      responses:
+        '200':
+          description: OK
+          schema:
+            items:
+              "$ref": "#/definitions/staff"
+            type: array
+        '206':
+          description: Partial Content
+      tags:
+      - staff
+    post:
+      parameters:
+      - "$ref": "#/parameters/body.staff"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/preferPost"
+      responses:
+        '201':
+          description: Created
+      tags:
+      - staff
+    delete:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.staff.id"
+      - "$ref": "#/parameters/rowFilter.staff.name"
+      - "$ref": "#/parameters/rowFilter.staff.role"
+      - "$ref": "#/parameters/rowFilter.staff.email"
+      - "$ref": "#/parameters/rowFilter.staff.salary"
+      - "$ref": "#/parameters/rowFilter.staff.hire_date"
+      - "$ref": "#/parameters/rowFilter.staff.status"
+      - "$ref": "#/parameters/rowFilter.staff.restaurant_id"
+      - "$ref": "#/parameters/rowFilter.staff.is_deleted"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - staff
+    patch:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.staff.id"
+      - "$ref": "#/parameters/rowFilter.staff.name"
+      - "$ref": "#/parameters/rowFilter.staff.role"
+      - "$ref": "#/parameters/rowFilter.staff.email"
+      - "$ref": "#/parameters/rowFilter.staff.salary"
+      - "$ref": "#/parameters/rowFilter.staff.hire_date"
+      - "$ref": "#/parameters/rowFilter.staff.status"
+      - "$ref": "#/parameters/rowFilter.staff.restaurant_id"
+      - "$ref": "#/parameters/rowFilter.staff.is_deleted"
+      - "$ref": "#/parameters/body.staff"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - staff
+  "/suppliers":
+    get:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.suppliers.id"
+      - "$ref": "#/parameters/rowFilter.suppliers.name"
+      - "$ref": "#/parameters/rowFilter.suppliers.phone"
+      - "$ref": "#/parameters/rowFilter.suppliers.email"
+      - "$ref": "#/parameters/rowFilter.suppliers.address"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/order"
+      - "$ref": "#/parameters/range"
+      - "$ref": "#/parameters/rangeUnit"
+      - "$ref": "#/parameters/offset"
+      - "$ref": "#/parameters/limit"
+      - "$ref": "#/parameters/preferCount"
+      responses:
+        '200':
+          description: OK
+          schema:
+            items:
+              "$ref": "#/definitions/suppliers"
+            type: array
+        '206':
+          description: Partial Content
+      tags:
+      - suppliers
+    post:
+      parameters:
+      - "$ref": "#/parameters/body.suppliers"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/preferPost"
+      responses:
+        '201':
+          description: Created
+      tags:
+      - suppliers
+    delete:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.suppliers.id"
+      - "$ref": "#/parameters/rowFilter.suppliers.name"
+      - "$ref": "#/parameters/rowFilter.suppliers.phone"
+      - "$ref": "#/parameters/rowFilter.suppliers.email"
+      - "$ref": "#/parameters/rowFilter.suppliers.address"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - suppliers
+    patch:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.suppliers.id"
+      - "$ref": "#/parameters/rowFilter.suppliers.name"
+      - "$ref": "#/parameters/rowFilter.suppliers.phone"
+      - "$ref": "#/parameters/rowFilter.suppliers.email"
+      - "$ref": "#/parameters/rowFilter.suppliers.address"
+      - "$ref": "#/parameters/body.suppliers"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - suppliers
+  "/purchases":
+    get:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.purchases.id"
+      - "$ref": "#/parameters/rowFilter.purchases.created_at"
+      - "$ref": "#/parameters/rowFilter.purchases.supplier_id"
+      - "$ref": "#/parameters/rowFilter.purchases.restaurant_id"
+      - "$ref": "#/parameters/rowFilter.purchases.total_amount"
+      - "$ref": "#/parameters/rowFilter.purchases.purchase_date"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/order"
+      - "$ref": "#/parameters/range"
+      - "$ref": "#/parameters/rangeUnit"
+      - "$ref": "#/parameters/offset"
+      - "$ref": "#/parameters/limit"
+      - "$ref": "#/parameters/preferCount"
+      responses:
+        '200':
+          description: OK
+          schema:
+            items:
+              "$ref": "#/definitions/purchases"
+            type: array
+        '206':
+          description: Partial Content
+      tags:
+      - purchases
+    post:
+      parameters:
+      - "$ref": "#/parameters/body.purchases"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/preferPost"
+      responses:
+        '201':
+          description: Created
+      tags:
+      - purchases
+    delete:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.purchases.id"
+      - "$ref": "#/parameters/rowFilter.purchases.created_at"
+      - "$ref": "#/parameters/rowFilter.purchases.supplier_id"
+      - "$ref": "#/parameters/rowFilter.purchases.restaurant_id"
+      - "$ref": "#/parameters/rowFilter.purchases.total_amount"
+      - "$ref": "#/parameters/rowFilter.purchases.purchase_date"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - purchases
+    patch:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.purchases.id"
+      - "$ref": "#/parameters/rowFilter.purchases.created_at"
+      - "$ref": "#/parameters/rowFilter.purchases.supplier_id"
+      - "$ref": "#/parameters/rowFilter.purchases.restaurant_id"
+      - "$ref": "#/parameters/rowFilter.purchases.total_amount"
+      - "$ref": "#/parameters/rowFilter.purchases.purchase_date"
+      - "$ref": "#/parameters/body.purchases"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - purchases
+  "/order_items":
+    get:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.order_items.id"
+      - "$ref": "#/parameters/rowFilter.order_items.created_at"
+      - "$ref": "#/parameters/rowFilter.order_items.bill_id"
+      - "$ref": "#/parameters/rowFilter.order_items.menu_id"
+      - "$ref": "#/parameters/rowFilter.order_items.quantity"
+      - "$ref": "#/parameters/rowFilter.order_items.price_at_time"
+      - "$ref": "#/parameters/rowFilter.order_items.subtotal"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/order"
+      - "$ref": "#/parameters/range"
+      - "$ref": "#/parameters/rangeUnit"
+      - "$ref": "#/parameters/offset"
+      - "$ref": "#/parameters/limit"
+      - "$ref": "#/parameters/preferCount"
+      responses:
+        '200':
+          description: OK
+          schema:
+            items:
+              "$ref": "#/definitions/order_items"
+            type: array
+        '206':
+          description: Partial Content
+      tags:
+      - order_items
+    post:
+      parameters:
+      - "$ref": "#/parameters/body.order_items"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/preferPost"
+      responses:
+        '201':
+          description: Created
+      tags:
+      - order_items
+    delete:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.order_items.id"
+      - "$ref": "#/parameters/rowFilter.order_items.created_at"
+      - "$ref": "#/parameters/rowFilter.order_items.bill_id"
+      - "$ref": "#/parameters/rowFilter.order_items.menu_id"
+      - "$ref": "#/parameters/rowFilter.order_items.quantity"
+      - "$ref": "#/parameters/rowFilter.order_items.price_at_time"
+      - "$ref": "#/parameters/rowFilter.order_items.subtotal"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - order_items
+    patch:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.order_items.id"
+      - "$ref": "#/parameters/rowFilter.order_items.created_at"
+      - "$ref": "#/parameters/rowFilter.order_items.bill_id"
+      - "$ref": "#/parameters/rowFilter.order_items.menu_id"
+      - "$ref": "#/parameters/rowFilter.order_items.quantity"
+      - "$ref": "#/parameters/rowFilter.order_items.price_at_time"
+      - "$ref": "#/parameters/rowFilter.order_items.subtotal"
+      - "$ref": "#/parameters/body.order_items"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - order_items
+  "/reservations":
+    get:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.reservations.id"
+      - "$ref": "#/parameters/rowFilter.reservations.created_at"
+      - "$ref": "#/parameters/rowFilter.reservations.restaurant_id"
+      - "$ref": "#/parameters/rowFilter.reservations.user_id"
+      - "$ref": "#/parameters/rowFilter.reservations.table_id"
+      - "$ref": "#/parameters/rowFilter.reservations.reservation_date"
+      - "$ref": "#/parameters/rowFilter.reservations.reservation_time"
+      - "$ref": "#/parameters/rowFilter.reservations.number_of_people"
+      - "$ref": "#/parameters/rowFilter.reservations.status"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/order"
+      - "$ref": "#/parameters/range"
+      - "$ref": "#/parameters/rangeUnit"
+      - "$ref": "#/parameters/offset"
+      - "$ref": "#/parameters/limit"
+      - "$ref": "#/parameters/preferCount"
+      responses:
+        '200':
+          description: OK
+          schema:
+            items:
+              "$ref": "#/definitions/reservations"
+            type: array
+        '206':
+          description: Partial Content
+      tags:
+      - reservations
+    post:
+      parameters:
+      - "$ref": "#/parameters/body.reservations"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/preferPost"
+      responses:
+        '201':
+          description: Created
+      tags:
+      - reservations
+    delete:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.reservations.id"
+      - "$ref": "#/parameters/rowFilter.reservations.created_at"
+      - "$ref": "#/parameters/rowFilter.reservations.restaurant_id"
+      - "$ref": "#/parameters/rowFilter.reservations.user_id"
+      - "$ref": "#/parameters/rowFilter.reservations.table_id"
+      - "$ref": "#/parameters/rowFilter.reservations.reservation_date"
+      - "$ref": "#/parameters/rowFilter.reservations.reservation_time"
+      - "$ref": "#/parameters/rowFilter.reservations.number_of_people"
+      - "$ref": "#/parameters/rowFilter.reservations.status"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - reservations
+    patch:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.reservations.id"
+      - "$ref": "#/parameters/rowFilter.reservations.created_at"
+      - "$ref": "#/parameters/rowFilter.reservations.restaurant_id"
+      - "$ref": "#/parameters/rowFilter.reservations.user_id"
+      - "$ref": "#/parameters/rowFilter.reservations.table_id"
+      - "$ref": "#/parameters/rowFilter.reservations.reservation_date"
+      - "$ref": "#/parameters/rowFilter.reservations.reservation_time"
+      - "$ref": "#/parameters/rowFilter.reservations.number_of_people"
+      - "$ref": "#/parameters/rowFilter.reservations.status"
+      - "$ref": "#/parameters/body.reservations"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - reservations
+  "/inventory":
+    get:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.inventory.id"
+      - "$ref": "#/parameters/rowFilter.inventory.restaurant_id"
+      - "$ref": "#/parameters/rowFilter.inventory.item_name"
+      - "$ref": "#/parameters/rowFilter.inventory.quantity"
+      - "$ref": "#/parameters/rowFilter.inventory.unit"
+      - "$ref": "#/parameters/rowFilter.inventory.reorder_level"
+      - "$ref": "#/parameters/rowFilter.inventory.last_updated"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/order"
+      - "$ref": "#/parameters/range"
+      - "$ref": "#/parameters/rangeUnit"
+      - "$ref": "#/parameters/offset"
+      - "$ref": "#/parameters/limit"
+      - "$ref": "#/parameters/preferCount"
+      responses:
+        '200':
+          description: OK
+          schema:
+            items:
+              "$ref": "#/definitions/inventory"
+            type: array
+        '206':
+          description: Partial Content
+      tags:
+      - inventory
+    post:
+      parameters:
+      - "$ref": "#/parameters/body.inventory"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/preferPost"
+      responses:
+        '201':
+          description: Created
+      tags:
+      - inventory
+    delete:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.inventory.id"
+      - "$ref": "#/parameters/rowFilter.inventory.restaurant_id"
+      - "$ref": "#/parameters/rowFilter.inventory.item_name"
+      - "$ref": "#/parameters/rowFilter.inventory.quantity"
+      - "$ref": "#/parameters/rowFilter.inventory.unit"
+      - "$ref": "#/parameters/rowFilter.inventory.reorder_level"
+      - "$ref": "#/parameters/rowFilter.inventory.last_updated"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - inventory
+    patch:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.inventory.id"
+      - "$ref": "#/parameters/rowFilter.inventory.restaurant_id"
+      - "$ref": "#/parameters/rowFilter.inventory.item_name"
+      - "$ref": "#/parameters/rowFilter.inventory.quantity"
+      - "$ref": "#/parameters/rowFilter.inventory.unit"
+      - "$ref": "#/parameters/rowFilter.inventory.reorder_level"
+      - "$ref": "#/parameters/rowFilter.inventory.last_updated"
+      - "$ref": "#/parameters/body.inventory"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - inventory
+  "/users":
+    get:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.users.id"
+      - "$ref": "#/parameters/rowFilter.users.name"
+      - "$ref": "#/parameters/rowFilter.users.ph_no"
+      - "$ref": "#/parameters/rowFilter.users.created_at"
+      - "$ref": "#/parameters/rowFilter.users.blocked"
+      - "$ref": "#/parameters/rowFilter.users.role_id"
+      - "$ref": "#/parameters/rowFilter.users.email"
+      - "$ref": "#/parameters/rowFilter.users.address"
+      - "$ref": "#/parameters/rowFilter.users.city"
+      - "$ref": "#/parameters/rowFilter.users.state"
+      - "$ref": "#/parameters/rowFilter.users.pincode"
+      - "$ref": "#/parameters/rowFilter.users.is_deleted"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/order"
+      - "$ref": "#/parameters/range"
+      - "$ref": "#/parameters/rangeUnit"
+      - "$ref": "#/parameters/offset"
+      - "$ref": "#/parameters/limit"
+      - "$ref": "#/parameters/preferCount"
+      responses:
+        '200':
+          description: OK
+          schema:
+            items:
+              "$ref": "#/definitions/users"
+            type: array
+        '206':
+          description: Partial Content
+      tags:
+      - users
+    post:
+      parameters:
+      - "$ref": "#/parameters/body.users"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/preferPost"
+      responses:
+        '201':
+          description: Created
+      tags:
+      - users
+    delete:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.users.id"
+      - "$ref": "#/parameters/rowFilter.users.name"
+      - "$ref": "#/parameters/rowFilter.users.ph_no"
+      - "$ref": "#/parameters/rowFilter.users.created_at"
+      - "$ref": "#/parameters/rowFilter.users.blocked"
+      - "$ref": "#/parameters/rowFilter.users.role_id"
+      - "$ref": "#/parameters/rowFilter.users.email"
+      - "$ref": "#/parameters/rowFilter.users.address"
+      - "$ref": "#/parameters/rowFilter.users.city"
+      - "$ref": "#/parameters/rowFilter.users.state"
+      - "$ref": "#/parameters/rowFilter.users.pincode"
+      - "$ref": "#/parameters/rowFilter.users.is_deleted"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - users
+    patch:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.users.id"
+      - "$ref": "#/parameters/rowFilter.users.name"
+      - "$ref": "#/parameters/rowFilter.users.ph_no"
+      - "$ref": "#/parameters/rowFilter.users.created_at"
+      - "$ref": "#/parameters/rowFilter.users.blocked"
+      - "$ref": "#/parameters/rowFilter.users.role_id"
+      - "$ref": "#/parameters/rowFilter.users.email"
+      - "$ref": "#/parameters/rowFilter.users.address"
+      - "$ref": "#/parameters/rowFilter.users.city"
+      - "$ref": "#/parameters/rowFilter.users.state"
+      - "$ref": "#/parameters/rowFilter.users.pincode"
+      - "$ref": "#/parameters/rowFilter.users.is_deleted"
+      - "$ref": "#/parameters/body.users"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - users
+  "/roles":
+    get:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.roles.id"
+      - "$ref": "#/parameters/rowFilter.roles.name"
+      - "$ref": "#/parameters/rowFilter.roles.created_at"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/order"
+      - "$ref": "#/parameters/range"
+      - "$ref": "#/parameters/rangeUnit"
+      - "$ref": "#/parameters/offset"
+      - "$ref": "#/parameters/limit"
+      - "$ref": "#/parameters/preferCount"
+      responses:
+        '200':
+          description: OK
+          schema:
+            items:
+              "$ref": "#/definitions/roles"
+            type: array
+        '206':
+          description: Partial Content
+      tags:
+      - roles
+    post:
+      parameters:
+      - "$ref": "#/parameters/body.roles"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/preferPost"
+      responses:
+        '201':
+          description: Created
+      tags:
+      - roles
+    delete:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.roles.id"
+      - "$ref": "#/parameters/rowFilter.roles.name"
+      - "$ref": "#/parameters/rowFilter.roles.created_at"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - roles
+    patch:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.roles.id"
+      - "$ref": "#/parameters/rowFilter.roles.name"
+      - "$ref": "#/parameters/rowFilter.roles.created_at"
+      - "$ref": "#/parameters/body.roles"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - roles
+  "/categories":
+    get:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.categories.id"
+      - "$ref": "#/parameters/rowFilter.categories.created_at"
+      - "$ref": "#/parameters/rowFilter.categories.restaurant_id"
+      - "$ref": "#/parameters/rowFilter.categories.name"
+      - "$ref": "#/parameters/rowFilter.categories.description"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/order"
+      - "$ref": "#/parameters/range"
+      - "$ref": "#/parameters/rangeUnit"
+      - "$ref": "#/parameters/offset"
+      - "$ref": "#/parameters/limit"
+      - "$ref": "#/parameters/preferCount"
+      responses:
+        '200':
+          description: OK
+          schema:
+            items:
+              "$ref": "#/definitions/categories"
+            type: array
+        '206':
+          description: Partial Content
+      tags:
+      - categories
+    post:
+      parameters:
+      - "$ref": "#/parameters/body.categories"
+      - "$ref": "#/parameters/select"
+      - "$ref": "#/parameters/preferPost"
+      responses:
+        '201':
+          description: Created
+      tags:
+      - categories
+    delete:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.categories.id"
+      - "$ref": "#/parameters/rowFilter.categories.created_at"
+      - "$ref": "#/parameters/rowFilter.categories.restaurant_id"
+      - "$ref": "#/parameters/rowFilter.categories.name"
+      - "$ref": "#/parameters/rowFilter.categories.description"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - categories
+    patch:
+      parameters:
+      - "$ref": "#/parameters/rowFilter.categories.id"
+      - "$ref": "#/parameters/rowFilter.categories.created_at"
+      - "$ref": "#/parameters/rowFilter.categories.restaurant_id"
+      - "$ref": "#/parameters/rowFilter.categories.name"
+      - "$ref": "#/parameters/rowFilter.categories.description"
+      - "$ref": "#/parameters/body.categories"
+      - "$ref": "#/parameters/preferReturn"
+      responses:
+        '204':
+          description: No Content
+      tags:
+      - categories
+definitions:
+  tables:
+    required:
+    - id
+    - restaurant_id
+    properties:
+      id:
+        description: |-
+          Note:
+          This is a Primary Key.<pk/>
+        format: bigint
+        type: integer
+      restaurant_id:
+        description: |-
+          Note:
+          This is a Foreign Key to `restaurants.id`.<fk table='restaurants' column='id'/>
+        format: bigint
+        type: integer
+      table_no:
+        format: smallint
+        type: integer
+      capacity:
+        format: smallint
+        type: integer
+      status:
+        enum:
+        - AVAILABLE
+        - OCCUPIED
+        - RESERVED
+        format: public.table_status_enum
+        type: string
+    type: object
+  menu:
+    required:
+    - id
+    - restaurant_id
+    properties:
+      id:
+        description: |-
+          Note:
+          This is a Primary Key.<pk/>
+        format: bigint
+        type: integer
+      restaurant_id:
+        description: |-
+          Note:
+          This is a Foreign Key to `restaurants.id`.<fk table='restaurants' column='id'/>
+        format: bigint
+        type: integer
+      name:
+        format: text
+        type: string
+      description:
+        format: text
+        type: string
+      price:
+        format: double precision
+        type: number
+      is_available:
+        format: boolean
+        type: boolean
+      image_url:
+        format: character varying
+        type: string
+      updated_at:
+        default: now()
+        format: timestamp with time zone
+        type: string
+      is_deleted:
+        default: false
+        format: boolean
+        type: boolean
+    type: object
+  bills:
+    required:
+    - id
+    - created_at
+    - restaurant_id
+    - staff_id
+    - final_amount
+    properties:
+      id:
+        description: |-
+          Note:
+          This is a Primary Key.<pk/>
+        format: bigint
+        type: integer
+      created_at:
+        default: now()
+        format: timestamp with time zone
+        type: string
+      restaurant_id:
+        description: |-
+          Note:
+          This is a Foreign Key to `restaurants.id`.<fk table='restaurants' column='id'/>
+        format: bigint
+        type: integer
+      staff_id:
+        description: |-
+          Note:
+          This is a Foreign Key to `staff.id`.<fk table='staff' column='id'/>
+        format: bigint
+        type: integer
+      total_amount:
+        format: numeric
+        type: number
+      tax_amount:
+        format: numeric
+        type: number
+      discount_amount:
+        format: numeric
+        type: number
+      final_amount:
+        format: numeric
+        type: number
+      payment_method:
+        enum:
+        - CASH
+        - CARD
+        - UPI
+        format: public.payment_method_enum
+        type: string
+      payment_status:
+        format: boolean
+        type: boolean
+      user_id:
+        description: |-
+          Note:
+          This is a Foreign Key to `users.id`.<fk table='users' column='id'/>
+        format: bigint
+        type: integer
+      updated_at:
+        default: now()
+        format: timestamp with time zone
+        type: string
+    type: object
+  restaurants:
+    required:
+    - id
+    - name
+    - address
+    - ph_no
+    - no_of_employees
+    - created_at
+    - blocked
+    - city
+    - state
+    - pincode
+    - email
+    - opening_time
+    - closing_time
+    - manager_name
+    - manager_email
+    properties:
+      id:
+        description: |-
+          Note:
+          This is a Primary Key.<pk/>
+        format: bigint
+        type: integer
+      name:
+        format: character varying
+        type: string
+      address:
+        format: character varying
+        type: string
+      ph_no:
+        format: character varying
+        type: string
+      no_of_employees:
+        format: bigint
+        type: integer
+      created_at:
+        default: now()
+        format: timestamp with time zone
+        type: string
+      blocked:
+        format: boolean
+        type: boolean
+      city:
+        format: text
+        type: string
+      state:
+        format: text
+        type: string
+      pincode:
+        format: bigint
+        type: integer
+      email:
+        format: character varying
+        type: string
+      opening_time:
+        format: time without time zone
+        type: string
+      closing_time:
+        format: time without time zone
+        type: string
+      manager_name:
+        format: text
+        type: string
+      manager_email:
+        format: text
+        type: string
+    type: object
+  staff:
+    required:
+    - id
+    - name
+    - role
+    - salary
+    - hire_date
+    - status
+    - restaurant_id
+    properties:
+      id:
+        description: |-
+          Note:
+          This is a Primary Key.<pk/>
+        format: bigint
+        type: integer
+      name:
+        format: text
+        type: string
+      role:
+        description: |-
+          Note:
+          This is a Foreign Key to `roles.id`.<fk table='roles' column='id'/>
+        format: bigint
+        type: integer
+      email:
+        format: character varying
+        type: string
+      salary:
+        format: bigint
+        type: integer
+      hire_date:
+        format: date
+        type: string
+      status:
+        format: boolean
+        type: boolean
+      restaurant_id:
+        description: |-
+          Note:
+          This is a Foreign Key to `restaurants.id`.<fk table='restaurants' column='id'/>
+        format: bigint
+        type: integer
+      is_deleted:
+        default: false
+        format: boolean
+        type: boolean
+    type: object
+  suppliers:
+    required:
+    - id
+    - name
+    - phone
+    - email
+    - address
+    properties:
+      id:
+        description: |-
+          Note:
+          This is a Primary Key.<pk/>
+        format: bigint
+        type: integer
+      name:
+        format: text
+        type: string
+      phone:
+        format: text
+        type: string
+      email:
+        format: character varying
+        type: string
+      address:
+        format: character varying
+        type: string
+    type: object
+  purchases:
+    required:
+    - id
+    - created_at
+    - supplier_id
+    - restaurant_id
+    - total_amount
+    - purchase_date
+    properties:
+      id:
+        description: |-
+          Note:
+          This is a Primary Key.<pk/>
+        format: bigint
+        type: integer
+      created_at:
+        default: now()
+        format: timestamp with time zone
+        type: string
+      supplier_id:
+        description: |-
+          Note:
+          This is a Foreign Key to `suppliers.id`.<fk table='suppliers' column='id'/>
+        format: bigint
+        type: integer
+      restaurant_id:
+        description: |-
+          Note:
+          This is a Foreign Key to `restaurants.id`.<fk table='restaurants' column='id'/>
+        format: bigint
+        type: integer
+      total_amount:
+        format: numeric
+        type: number
+      purchase_date:
+        format: date
+        type: string
+    type: object
+  order_items:
+    required:
+    - id
+    - created_at
+    properties:
+      id:
+        description: |-
+          Note:
+          This is a Primary Key.<pk/>
+        format: bigint
+        type: integer
+      created_at:
+        default: now()
+        format: timestamp with time zone
+        type: string
+      bill_id:
+        description: |-
+          Note:
+          This is a Foreign Key to `bills.id`.<fk table='bills' column='id'/>
+        format: bigint
+        type: integer
+      menu_id:
+        description: |-
+          Note:
+          This is a Foreign Key to `menu.id`.<fk table='menu' column='id'/>
+        format: bigint
+        type: integer
+      quantity:
+        format: smallint
+        type: integer
+      price_at_time:
+        format: numeric
+        type: number
+      subtotal:
+        format: numeric
+        type: number
+    type: object
+  reservations:
+    required:
+    - id
+    - created_at
+    - restaurant_id
+    - user_id
+    - table_id
+    properties:
+      id:
+        description: |-
+          Note:
+          This is a Primary Key.<pk/>
+        format: bigint
+        type: integer
+      created_at:
+        default: now()
+        format: timestamp with time zone
+        type: string
+      restaurant_id:
+        description: |-
+          Note:
+          This is a Foreign Key to `restaurants.id`.<fk table='restaurants' column='id'/>
+        format: bigint
+        type: integer
+      user_id:
+        description: |-
+          Note:
+          This is a Foreign Key to `users.id`.<fk table='users' column='id'/>
+        format: bigint
+        type: integer
+      table_id:
+        description: |-
+          Note:
+          This is a Foreign Key to `tables.id`.<fk table='tables' column='id'/>
+        format: bigint
+        type: integer
+      reservation_date:
+        format: date
+        type: string
+      reservation_time:
+        format: time without time zone
+        type: string
+      number_of_people:
+        format: smallint
+        type: integer
+      status:
+        enum:
+        - PENDING
+        - CONFIRMED
+        - CANCELLED
+        format: public.reservation_status_enum
+        type: string
+    type: object
+  inventory:
+    required:
+    - id
+    - restaurant_id
+    properties:
+      id:
+        description: |-
+          Note:
+          This is a Primary Key.<pk/>
+        format: bigint
+        type: integer
+      restaurant_id:
+        description: |-
+          Note:
+          This is a Foreign Key to `restaurants.id`.<fk table='restaurants' column='id'/>
+        format: bigint
+        type: integer
+      item_name:
+        format: text
+        type: string
+      quantity:
+        format: smallint
+        type: integer
+      unit:
+        enum:
+        - KG
+        - GRAM
+        - LITRE
+        - ML
+        - PIECE
+        format: public.unit_enum
+        type: string
+      reorder_level:
+        format: smallint
+        type: integer
+      last_updated:
+        format: timestamp without time zone
+        type: string
+    type: object
+  users:
+    required:
+    - id
+    - name
+    - ph_no
+    - created_at
+    - blocked
+    - role_id
+    - address
+    - city
+    - state
+    - pincode
+    properties:
+      id:
+        description: |-
+          Note:
+          This is a Primary Key.<pk/>
+        format: bigint
+        type: integer
+      name:
+        format: text
+        type: string
+      ph_no:
+        format: text
+        type: string
+      created_at:
+        default: now()
+        format: timestamp with time zone
+        type: string
+      blocked:
+        format: boolean
+        type: boolean
+      role_id:
+        description: |-
+          Note:
+          This is a Foreign Key to `roles.id`.<fk table='roles' column='id'/>
+        format: bigint
+        type: integer
+      email:
+        format: character varying
+        type: string
+      address:
+        format: character varying
+        type: string
+      city:
+        format: text
+        type: string
+      state:
+        format: text
+        type: string
+      pincode:
+        format: bigint
+        type: integer
+      is_deleted:
+        default: false
+        format: boolean
+        type: boolean
+    type: object
+  roles:
+    required:
+    - id
+    - name
+    properties:
+      id:
+        description: |-
+          Note:
+          This is a Primary Key.<pk/>
+        format: bigint
+        type: integer
+      name:
+        format: text
+        type: string
+      created_at:
+        default: now()
+        format: timestamp without time zone
+        type: string
+    type: object
+  categories:
+    required:
+    - id
+    - created_at
+    properties:
+      id:
+        description: |-
+          Note:
+          This is a Primary Key.<pk/>
+        format: bigint
+        type: integer
+      created_at:
+        default: now()
+        format: timestamp with time zone
+        type: string
+      restaurant_id:
+        description: |-
+          Note:
+          This is a Foreign Key to `restaurants.id`.<fk table='restaurants' column='id'/>
+        format: bigint
+        type: integer
+      name:
+        format: text
+        type: string
+      description:
+        default: ''
+        format: text
+        type: string
+    type: object
+parameters:
+  preferParams:
+    name: Prefer
+    description: Preference
+    required: false
+    in: header
+    type: string
+  preferReturn:
+    name: Prefer
+    description: Preference
+    required: false
+    enum:
+    - return=representation
+    - return=minimal
+    - return=none
+    in: header
+    type: string
+  preferCount:
+    name: Prefer
+    description: Preference
+    required: false
+    enum:
+    - count=none
+    in: header
+    type: string
+  preferPost:
+    name: Prefer
+    description: Preference
+    required: false
+    enum:
+    - return=representation
+    - return=minimal
+    - return=none
+    - resolution=ignore-duplicates
+    - resolution=merge-duplicates
+    in: header
+    type: string
+  select:
+    name: select
+    description: Filtering Columns
+    required: false
+    in: query
+    type: string
+  on_conflict:
+    name: on_conflict
+    description: On Conflict
+    required: false
+    in: query
+    type: string
+  order:
+    name: order
+    description: Ordering
+    required: false
+    in: query
+    type: string
+  range:
+    name: Range
+    description: Limiting and Pagination
+    required: false
+    in: header
+    type: string
+  rangeUnit:
+    name: Range-Unit
+    description: Limiting and Pagination
+    required: false
+    default: items
+    in: header
+    type: string
+  offset:
+    name: offset
+    description: Limiting and Pagination
+    required: false
+    in: query
+    type: string
+  limit:
+    name: limit
+    description: Limiting and Pagination
+    required: false
+    in: query
+    type: string
+  body.tables:
+    name: tables
+    description: tables
+    required: false
+    in: body
+    schema:
+      "$ref": "#/definitions/tables"
+  rowFilter.tables.id:
+    name: id
+    required: false
+    in: query
+    type: string
+  rowFilter.tables.restaurant_id:
+    name: restaurant_id
+    required: false
+    in: query
+    type: string
+  rowFilter.tables.table_no:
+    name: table_no
+    required: false
+    in: query
+    type: string
+  rowFilter.tables.capacity:
+    name: capacity
+    required: false
+    in: query
+    type: string
+  rowFilter.tables.status:
+    name: status
+    required: false
+    in: query
+    type: string
+  body.menu:
+    name: menu
+    description: menu
+    required: false
+    in: body
+    schema:
+      "$ref": "#/definitions/menu"
+  rowFilter.menu.id:
+    name: id
+    required: false
+    in: query
+    type: string
+  rowFilter.menu.restaurant_id:
+    name: restaurant_id
+    required: false
+    in: query
+    type: string
+  rowFilter.menu.name:
+    name: name
+    required: false
+    in: query
+    type: string
+  rowFilter.menu.description:
+    name: description
+    required: false
+    in: query
+    type: string
+  rowFilter.menu.price:
+    name: price
+    required: false
+    in: query
+    type: string
+  rowFilter.menu.is_available:
+    name: is_available
+    required: false
+    in: query
+    type: string
+  rowFilter.menu.image_url:
+    name: image_url
+    required: false
+    in: query
+    type: string
+  rowFilter.menu.updated_at:
+    name: updated_at
+    required: false
+    in: query
+    type: string
+  rowFilter.menu.is_deleted:
+    name: is_deleted
+    required: false
+    in: query
+    type: string
+  body.bills:
+    name: bills
+    description: bills
+    required: false
+    in: body
+    schema:
+      "$ref": "#/definitions/bills"
+  rowFilter.bills.id:
+    name: id
+    required: false
+    in: query
+    type: string
+  rowFilter.bills.created_at:
+    name: created_at
+    required: false
+    in: query
+    type: string
+  rowFilter.bills.restaurant_id:
+    name: restaurant_id
+    required: false
+    in: query
+    type: string
+  rowFilter.bills.staff_id:
+    name: staff_id
+    required: false
+    in: query
+    type: string
+  rowFilter.bills.total_amount:
+    name: total_amount
+    required: false
+    in: query
+    type: string
+  rowFilter.bills.tax_amount:
+    name: tax_amount
+    required: false
+    in: query
+    type: string
+  rowFilter.bills.discount_amount:
+    name: discount_amount
+    required: false
+    in: query
+    type: string
+  rowFilter.bills.final_amount:
+    name: final_amount
+    required: false
+    in: query
+    type: string
+  rowFilter.bills.payment_method:
+    name: payment_method
+    required: false
+    in: query
+    type: string
+  rowFilter.bills.payment_status:
+    name: payment_status
+    required: false
+    in: query
+    type: string
+  rowFilter.bills.user_id:
+    name: user_id
+    required: false
+    in: query
+    type: string
+  rowFilter.bills.updated_at:
+    name: updated_at
+    required: false
+    in: query
+    type: string
+  body.restaurants:
+    name: restaurants
+    description: restaurants
+    required: false
+    in: body
+    schema:
+      "$ref": "#/definitions/restaurants"
+  rowFilter.restaurants.id:
+    name: id
+    required: false
+    in: query
+    type: string
+  rowFilter.restaurants.name:
+    name: name
+    required: false
+    in: query
+    type: string
+  rowFilter.restaurants.address:
+    name: address
+    required: false
+    in: query
+    type: string
+  rowFilter.restaurants.ph_no:
+    name: ph_no
+    required: false
+    in: query
+    type: string
+  rowFilter.restaurants.no_of_employees:
+    name: no_of_employees
+    required: false
+    in: query
+    type: string
+  rowFilter.restaurants.created_at:
+    name: created_at
+    required: false
+    in: query
+    type: string
+  rowFilter.restaurants.blocked:
+    name: blocked
+    required: false
+    in: query
+    type: string
+  rowFilter.restaurants.city:
+    name: city
+    required: false
+    in: query
+    type: string
+  rowFilter.restaurants.state:
+    name: state
+    required: false
+    in: query
+    type: string
+  rowFilter.restaurants.pincode:
+    name: pincode
+    required: false
+    in: query
+    type: string
+  rowFilter.restaurants.email:
+    name: email
+    required: false
+    in: query
+    type: string
+  rowFilter.restaurants.opening_time:
+    name: opening_time
+    required: false
+    in: query
+    type: string
+  rowFilter.restaurants.closing_time:
+    name: closing_time
+    required: false
+    in: query
+    type: string
+  rowFilter.restaurants.manager_name:
+    name: manager_name
+    required: false
+    in: query
+    type: string
+  rowFilter.restaurants.manager_email:
+    name: manager_email
+    required: false
+    in: query
+    type: string
+  body.staff:
+    name: staff
+    description: staff
+    required: false
+    in: body
+    schema:
+      "$ref": "#/definitions/staff"
+  rowFilter.staff.id:
+    name: id
+    required: false
+    in: query
+    type: string
+  rowFilter.staff.name:
+    name: name
+    required: false
+    in: query
+    type: string
+  rowFilter.staff.role:
+    name: role
+    required: false
+    in: query
+    type: string
+  rowFilter.staff.email:
+    name: email
+    required: false
+    in: query
+    type: string
+  rowFilter.staff.salary:
+    name: salary
+    required: false
+    in: query
+    type: string
+  rowFilter.staff.hire_date:
+    name: hire_date
+    required: false
+    in: query
+    type: string
+  rowFilter.staff.status:
+    name: status
+    required: false
+    in: query
+    type: string
+  rowFilter.staff.restaurant_id:
+    name: restaurant_id
+    required: false
+    in: query
+    type: string
+  rowFilter.staff.is_deleted:
+    name: is_deleted
+    required: false
+    in: query
+    type: string
+  body.suppliers:
+    name: suppliers
+    description: suppliers
+    required: false
+    in: body
+    schema:
+      "$ref": "#/definitions/suppliers"
+  rowFilter.suppliers.id:
+    name: id
+    required: false
+    in: query
+    type: string
+  rowFilter.suppliers.name:
+    name: name
+    required: false
+    in: query
+    type: string
+  rowFilter.suppliers.phone:
+    name: phone
+    required: false
+    in: query
+    type: string
+  rowFilter.suppliers.email:
+    name: email
+    required: false
+    in: query
+    type: string
+  rowFilter.suppliers.address:
+    name: address
+    required: false
+    in: query
+    type: string
+  body.purchases:
+    name: purchases
+    description: purchases
+    required: false
+    in: body
+    schema:
+      "$ref": "#/definitions/purchases"
+  rowFilter.purchases.id:
+    name: id
+    required: false
+    in: query
+    type: string
+  rowFilter.purchases.created_at:
+    name: created_at
+    required: false
+    in: query
+    type: string
+  rowFilter.purchases.supplier_id:
+    name: supplier_id
+    required: false
+    in: query
+    type: string
+  rowFilter.purchases.restaurant_id:
+    name: restaurant_id
+    required: false
+    in: query
+    type: string
+  rowFilter.purchases.total_amount:
+    name: total_amount
+    required: false
+    in: query
+    type: string
+  rowFilter.purchases.purchase_date:
+    name: purchase_date
+    required: false
+    in: query
+    type: string
+  body.order_items:
+    name: order_items
+    description: order_items
+    required: false
+    in: body
+    schema:
+      "$ref": "#/definitions/order_items"
+  rowFilter.order_items.id:
+    name: id
+    required: false
+    in: query
+    type: string
+  rowFilter.order_items.created_at:
+    name: created_at
+    required: false
+    in: query
+    type: string
+  rowFilter.order_items.bill_id:
+    name: bill_id
+    required: false
+    in: query
+    type: string
+  rowFilter.order_items.menu_id:
+    name: menu_id
+    required: false
+    in: query
+    type: string
+  rowFilter.order_items.quantity:
+    name: quantity
+    required: false
+    in: query
+    type: string
+  rowFilter.order_items.price_at_time:
+    name: price_at_time
+    required: false
+    in: query
+    type: string
+  rowFilter.order_items.subtotal:
+    name: subtotal
+    required: false
+    in: query
+    type: string
+  body.reservations:
+    name: reservations
+    description: reservations
+    required: false
+    in: body
+    schema:
+      "$ref": "#/definitions/reservations"
+  rowFilter.reservations.id:
+    name: id
+    required: false
+    in: query
+    type: string
+  rowFilter.reservations.created_at:
+    name: created_at
+    required: false
+    in: query
+    type: string
+  rowFilter.reservations.restaurant_id:
+    name: restaurant_id
+    required: false
+    in: query
+    type: string
+  rowFilter.reservations.user_id:
+    name: user_id
+    required: false
+    in: query
+    type: string
+  rowFilter.reservations.table_id:
+    name: table_id
+    required: false
+    in: query
+    type: string
+  rowFilter.reservations.reservation_date:
+    name: reservation_date
+    required: false
+    in: query
+    type: string
+  rowFilter.reservations.reservation_time:
+    name: reservation_time
+    required: false
+    in: query
+    type: string
+  rowFilter.reservations.number_of_people:
+    name: number_of_people
+    required: false
+    in: query
+    type: string
+  rowFilter.reservations.status:
+    name: status
+    required: false
+    in: query
+    type: string
+  body.inventory:
+    name: inventory
+    description: inventory
+    required: false
+    in: body
+    schema:
+      "$ref": "#/definitions/inventory"
+  rowFilter.inventory.id:
+    name: id
+    required: false
+    in: query
+    type: string
+  rowFilter.inventory.restaurant_id:
+    name: restaurant_id
+    required: false
+    in: query
+    type: string
+  rowFilter.inventory.item_name:
+    name: item_name
+    required: false
+    in: query
+    type: string
+  rowFilter.inventory.quantity:
+    name: quantity
+    required: false
+    in: query
+    type: string
+  rowFilter.inventory.unit:
+    name: unit
+    required: false
+    in: query
+    type: string
+  rowFilter.inventory.reorder_level:
+    name: reorder_level
+    required: false
+    in: query
+    type: string
+  rowFilter.inventory.last_updated:
+    name: last_updated
+    required: false
+    in: query
+    type: string
+  body.users:
+    name: users
+    description: users
+    required: false
+    in: body
+    schema:
+      "$ref": "#/definitions/users"
+  rowFilter.users.id:
+    name: id
+    required: false
+    in: query
+    type: string
+  rowFilter.users.name:
+    name: name
+    required: false
+    in: query
+    type: string
+  rowFilter.users.ph_no:
+    name: ph_no
+    required: false
+    in: query
+    type: string
+  rowFilter.users.created_at:
+    name: created_at
+    required: false
+    in: query
+    type: string
+  rowFilter.users.blocked:
+    name: blocked
+    required: false
+    in: query
+    type: string
+  rowFilter.users.role_id:
+    name: role_id
+    required: false
+    in: query
+    type: string
+  rowFilter.users.email:
+    name: email
+    required: false
+    in: query
+    type: string
+  rowFilter.users.address:
+    name: address
+    required: false
+    in: query
+    type: string
+  rowFilter.users.city:
+    name: city
+    required: false
+    in: query
+    type: string
+  rowFilter.users.state:
+    name: state
+    required: false
+    in: query
+    type: string
+  rowFilter.users.pincode:
+    name: pincode
+    required: false
+    in: query
+    type: string
+  rowFilter.users.is_deleted:
+    name: is_deleted
+    required: false
+    in: query
+    type: string
+  body.roles:
+    name: roles
+    description: roles
+    required: false
+    in: body
+    schema:
+      "$ref": "#/definitions/roles"
+  rowFilter.roles.id:
+    name: id
+    required: false
+    in: query
+    type: string
+  rowFilter.roles.name:
+    name: name
+    required: false
+    in: query
+    type: string
+  rowFilter.roles.created_at:
+    name: created_at
+    required: false
+    in: query
+    type: string
+  body.categories:
+    name: categories
+    description: categories
+    required: false
+    in: body
+    schema:
+      "$ref": "#/definitions/categories"
+  rowFilter.categories.id:
+    name: id
+    required: false
+    in: query
+    type: string
+  rowFilter.categories.created_at:
+    name: created_at
+    required: false
+    in: query
+    type: string
+  rowFilter.categories.restaurant_id:
+    name: restaurant_id
+    required: false
+    in: query
+    type: string
+  rowFilter.categories.name:
+    name: name
+    required: false
+    in: query
+    type: string
+  rowFilter.categories.description:
+    name: description
+    required: false
+    in: query
+    type: string
+externalDocs:
+  description: PostgREST Documentation
+  url: https://postgrest.org/en/v14/references/api.html
