@@ -21,6 +21,14 @@ JWT_ALGORITHM=
 - Test the API using Swagger UI (OpenAPI)
 
 ## Frontend
+### Steps to Run the Frontend
+
+- Go to `frontend` directory: cd frontend
+- Install dependencies: `npm install`
+- Start the development server:  `npm run dev`
+- Open the URL displayed in the terminal : (typically) `http://localhost:5173`
+
+
 ### Prerequisites
 
 Ensure the following versions are installed:
@@ -36,26 +44,17 @@ Frontend Dependencies:
 
 ---
 
-### Steps to Run the Frontend
-
-- Go to `frontend` directory: cd frontend
-- Install dependencies: `npm install`
-- Start the development server:  `npm run dev`
-- Open the URL displayed in the terminal : (typically) `http://localhost:5173`
-
-
 
 # Tech Stack
 
 ## Frontend
 - VueJs 3
+- Deno Js Runtime
 - Tailwind CSS
-- Prettier as formatter
-
-  
 
 # Backend
 - FastApi
+
 # Database
 - PostgreSQL
 
@@ -71,3 +70,14 @@ Frontend Dependencies:
 - develop : Development
 - bugfixes/bugfixes-name
 - features/feature-name
+  
+`type/scope/short-description`
+
+Where:
+- type → feature, bugfix, refactor, etc.
+- scope → frontend or backend
+- description → what you’re doing
+
+Example:-
+- bugfix/fontend/bugfix-name
+- feature/backend/feature-name
